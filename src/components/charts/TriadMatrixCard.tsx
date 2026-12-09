@@ -137,7 +137,7 @@ export function TriadMatrixCard({
 
         <span
           data-testid="triad-matrix-trap-badge"
-          className={`inline-flex shrink-0 self-start items-center rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide ${TRAP_BADGE_CLASS[triadTrap]}`}
+          className={`inline-flex max-w-full shrink-0 self-start items-center rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide break-words ${TRAP_BADGE_CLASS[triadTrap]}`}
         >
           {triadTrap}
         </span>

@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
+import { safeClampInt, safeNonNeg } from '../engine/math.ts';
 import type {
   GateEvaluation,
   GateId,
@@ -7,6 +8,7 @@ import type {
   ReadinessReport,
   WorkflowInput,
 } from '../types/readiness.ts';
+import { sanitizePlainText } from '../utils/sanitize.ts';
 import { BenchmarkTooltip } from './BenchmarkTooltip.tsx';
 
 interface GateAccordionProps {
@@ -81,6 +83,9 @@ function WeekThresholdInput({
   thresholdHint,
   onChange,
 }: WeekThresholdInputProps) {
+  const safeValue = safeClampInt(value, 1, max);
+  const [draft, setDraft] = useState<string | null>(null);
+
   return (
     <div className="rounded-lg border border-kortex-border bg-kortex-surface/70 p-2.5 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -88,7 +93,7 @@ function WeekThresholdInput({
           {label}
         </label>
         <span className="text-xs font-semibold text-kortex-accent tabular-nums">
-          {value}w
+          {safeValue}w
         </span>
       </div>
       <div className="flex items-center gap-2.5">
@@ -98,8 +103,11 @@ function WeekThresholdInput({
           min={1}
           max={max}
           step={1}
-          value={value}
-          onChange={(event) => onChange(Number(event.target.value))}
+          value={safeValue}
+          onChange={(event) => {
+            setDraft(null);
+            onChange(Number(event.target.value));
+          }}
           className="w-full min-w-0 cursor-pointer"
         />
         <input
@@ -108,13 +116,19 @@ function WeekThresholdInput({
           min={1}
           max={max}
           step={1}
-          value={value}
+          value={draft ?? safeValue}
           onChange={(event) => {
-            const parsed = Number(event.target.value);
+            const raw = event.target.value;
+            setDraft(raw);
+            if (raw.trim() === '') {
+              return;
+            }
+            const parsed = Number(raw);
             if (Number.isFinite(parsed)) {
               onChange(Math.max(1, Math.min(max, Math.round(parsed))));
             }
           }}
+          onBlur={() => setDraft(null)}
           className="w-16 shrink-0 rounded border border-kortex-border bg-kortex-bg px-2 py-1 text-right text-xs text-slate-100 tabular-nums focus:border-kortex-accent focus:outline-none"
         />
       </div>
@@ -224,6 +238,10 @@ export function GateAccordion({
         );
       }
       case 'G2_WORKFLOW_DEPENDENCIES': {
+        const safeBatchSize = safeClampInt(input.batchSize, 1, 10_000);
+        const naiveGainLabel = Number.isFinite(report.naiveVsBaselineCycleGainPct)
+          ? report.naiveVsBaselineCycleGainPct.toFixed(1)
+          : '0.0';
         return (
           <div className="pt-2 border-t border-kortex-border/70 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
             <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
@@ -237,13 +255,14 @@ export function GateAccordion({
             <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
               <div className="text-[11px] text-slate-400">AI-Naive Gain</div>
               <div className="font-semibold text-white tabular-nums">
-                {report.naiveVsBaselineCycleGainPct.toFixed(1)}%
+                {naiveGainLabel}%
               </div>
             </div>
             <div className="col-span-2 sm:col-span-1 rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
               <div className="text-[11px] text-slate-400">Batch Size (B)</div>
               <div className="font-semibold text-white tabular-nums">
-                {input.batchSize} {input.batchSize > 1 ? '(Rolling = 1 in Bridged)' : '(Rolling)'}
+                {safeBatchSize}{' '}
+                {safeBatchSize > 1 ? '(Rolling = 1 in Bridged)' : '(Rolling)'}
               </div>
             </div>
           </div>
@@ -319,7 +338,8 @@ export function GateAccordion({
         );
       }
       case 'G5_RESOURCE_TCO': {
-        const weeklySmeCost = input.weeklySmeEvalHours * input.smeHourlyCost;
+        const weeklySmeCost =
+          safeNonNeg(input.weeklySmeEvalHours) * safeNonNeg(input.smeHourlyCost);
         return (
           <div className="pt-2 border-t border-kortex-border/70 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
@@ -437,7 +457,9 @@ export function GateAccordion({
                       {gate.kortexStage}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300 break-words">{gate.headline}</p>
+                  <p className="text-xs text-slate-300 break-words">
+                    {sanitizePlainText(gate.headline, 300)}
+                  </p>
                 </div>
 
                 <span className="mt-1 shrink-0 text-slate-400">
@@ -459,7 +481,7 @@ export function GateAccordion({
                       role="alert"
                       className="rounded-lg border border-kortex-fail/40 bg-kortex-fail/10 p-2.5 text-xs text-red-100 break-words"
                     >
-                      {gate.disqualifierReason}
+                      {sanitizePlainText(gate.disqualifierReason, 500)}
                     </div>
                   ) : null}
 

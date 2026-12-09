@@ -35,7 +35,7 @@ export function PresetBar({
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+        <div className="no-print flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
           <div className="min-w-0 flex-1 sm:w-64">
             <label htmlFor="workflow-title-input" className="sr-only">
               Workflow scenario title
@@ -64,7 +64,7 @@ export function PresetBar({
       <div
         role="group"
         aria-label="Calibrated workflow presets"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+        className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
       >
         {WORKFLOW_PRESETS.map((preset) => {
           const isActive = preset.id === activePresetId;
@@ -82,7 +82,7 @@ export function PresetBar({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold leading-snug break-words">
+                <span className="min-w-0 text-xs font-semibold leading-snug break-words">
                   {preset.name}
                 </span>
                 {isActive ? (

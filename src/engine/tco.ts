@@ -21,26 +21,37 @@ export interface TcoCurveResult {
 }
 
 /**
+ * Computes Year-1 Total Cost of Ownership for a given number of teams,
+ * comparing bespoke per-team builds against a shared SKILL.md / MCP foundation.
+ */
+export function computeTcoForTeams(teams: number): TcoPoint {
+  const safeTeams = Number.isFinite(teams)
+    ? Math.max(1, Math.round(teams))
+    : 1;
+  const bespokeYear1Tco = BESPOKE_PER_TEAM_YEAR1 * safeTeams;
+  const sharedFoundationYear1Tco =
+    SHARED_CORE_FIXED_YEAR1 + SHARED_PER_TEAM_YEAR1 * safeTeams;
+  const netSavings = bespokeYear1Tco - sharedFoundationYear1Tco;
+  const savingsPct =
+    bespokeYear1Tco > 0 ? (netSavings / bespokeYear1Tco) * 100 : 0;
+
+  return {
+    teams: safeTeams,
+    bespokeYear1Tco,
+    sharedFoundationYear1Tco,
+    netSavings,
+    savingsPct,
+  };
+}
+
+/**
  * Computes Year-1 Total Cost of Ownership scaling across N = [1, 2, 3, 5, 8, 10] teams
  * comparing bespoke per-team builds against a shared SKILL.md / MCP foundation.
  */
 export function computeTcoCurve(): TcoCurveResult {
-  const tcoCurve: TcoPoint[] = TCO_TEAM_COUNTS.map((teams) => {
-    const bespokeYear1Tco = BESPOKE_PER_TEAM_YEAR1 * teams;
-    const sharedFoundationYear1Tco =
-      SHARED_CORE_FIXED_YEAR1 + SHARED_PER_TEAM_YEAR1 * teams;
-    const netSavings = bespokeYear1Tco - sharedFoundationYear1Tco;
-    const savingsPct =
-      bespokeYear1Tco > 0 ? (netSavings / bespokeYear1Tco) * 100 : 0;
-
-    return {
-      teams,
-      bespokeYear1Tco,
-      sharedFoundationYear1Tco,
-      netSavings,
-      savingsPct,
-    };
-  });
+  const tcoCurve: TcoPoint[] = TCO_TEAM_COUNTS.map((teams) =>
+    computeTcoForTeams(teams),
+  );
 
   const breakEvenPoint = tcoCurve.find((point) => point.netSavings > 0);
 

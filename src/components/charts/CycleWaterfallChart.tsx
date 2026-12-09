@@ -48,13 +48,16 @@ function computeNiceCeiling(rawMax: number): number {
   const magnitude = Math.pow(10, exponent);
   const normalized = safeMax / magnitude;
 
-  if (normalized <= 1) return magnitude;
-  if (normalized <= 1.5) return 1.5 * magnitude;
-  if (normalized <= 2) return 2 * magnitude;
-  if (normalized <= 3) return 3 * magnitude;
-  if (normalized <= 5) return 5 * magnitude;
-  if (normalized <= 8) return 8 * magnitude;
-  return 10 * magnitude;
+  let ceiling: number;
+  if (normalized <= 1) ceiling = magnitude;
+  else if (normalized <= 1.5) ceiling = 1.5 * magnitude;
+  else if (normalized <= 2) ceiling = 2 * magnitude;
+  else if (normalized <= 3) ceiling = 3 * magnitude;
+  else if (normalized <= 5) ceiling = 5 * magnitude;
+  else if (normalized <= 8) ceiling = 8 * magnitude;
+  else ceiling = 10 * magnitude;
+
+  return Number.isFinite(ceiling) && ceiling > 0 ? ceiling : safeMax;
 }
 
 function formatHoursTick(hours: number): string {
@@ -224,7 +227,11 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
 
             const rightLabel = state.isUnstable
               ? `ρ=${formatUtilization(state.utilization)} · UNBOUNDED (+${toFiniteNonNegative(state.weeklyBacklogDelta).toFixed(1)}/wk)`
-              : `ρ=${formatUtilization(state.utilization)} · ${toFiniteNonNegative(state.totalCycleHours).toFixed(1)}h`;
+              : `ρ=${formatUtilization(state.utilization)} · ${
+                  Number.isFinite(state.totalCycleHours)
+                    ? `${toFiniteNonNegative(state.totalCycleHours).toFixed(1)}h`
+                    : '∞'
+                }`;
 
             return (
               <g key={state.label} data-testid={`waterfall-row-${state.label}`}>

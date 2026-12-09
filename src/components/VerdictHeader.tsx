@@ -1,5 +1,7 @@
 import { AlertOctagon, AlertTriangle, CheckCircle2, Gauge } from 'lucide-react';
+import { normalizeDisplayZero, safeNonNeg } from '../engine/math.ts';
 import type { ReadinessReport, StateQueueMetrics } from '../types/readiness.ts';
+import { sanitizePlainText } from '../utils/sanitize.ts';
 
 interface VerdictHeaderProps {
   report: ReadinessReport;
@@ -51,6 +53,23 @@ function formatUtilization(rho: number): string {
   return rho.toFixed(3);
 }
 
+function formatHours(hours: number, decimals: number): string {
+  if (!Number.isFinite(hours)) {
+    return '∞';
+  }
+  return `${safeNonNeg(hours).toFixed(decimals)}h`;
+}
+
+function formatCycleGainBadge(gainPct: number, gainLabel: string): string {
+  if (!Number.isFinite(gainPct) || Math.abs(gainPct) < 0.5) {
+    return `0% ${gainLabel}`;
+  }
+  if (gainPct > 0) {
+    return `-${gainPct.toFixed(0)}% ${gainLabel}`;
+  }
+  return `+${Math.abs(gainPct).toFixed(0)}% ${gainLabel}`;
+}
+
 function utilizationTone(metrics: StateQueueMetrics): string {
   if (metrics.isUnstable) {
     return 'text-kortex-fail';
@@ -69,6 +88,12 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
   const failedGate = report.firstFailedGate
     ? report.gates.find((gate) => gate.id === report.firstFailedGate)
     : undefined;
+
+  const netValueNormalized = normalizeDisplayZero(
+    report.risk.weeklyNetEconomicValue,
+    0,
+  );
+  const netValueFinite = Number.isFinite(report.risk.weeklyNetEconomicValue);
 
   const states: Array<{
     title: string;
@@ -132,14 +157,16 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
             <div className="text-[11px] text-slate-400">Net Weekly Value</div>
             <div
               className={`font-semibold tabular-nums ${
-                report.risk.weeklyNetEconomicValue > 0 ? 'text-kortex-pass' : 'text-kortex-fail'
+                netValueNormalized > 0 ? 'text-kortex-pass' : 'text-kortex-fail'
               }`}
             >
-              {report.risk.weeklyNetEconomicValue < 0 ? '-' : '+'}$
-              {Math.abs(report.risk.weeklyNetEconomicValue).toLocaleString(undefined, {
-                maximumFractionDigits: 0,
-              })}
-              /wk
+              {netValueFinite
+                ? `${netValueNormalized < 0 ? '-' : '+'}$${Math.abs(
+                    netValueNormalized,
+                  ).toLocaleString(undefined, {
+                    maximumFractionDigits: 0,
+                  })}/wk`
+                : 'Overflow'}
             </div>
           </div>
           <div className="min-w-0 sm:border-l sm:border-kortex-border sm:pl-4">
@@ -161,7 +188,10 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
             Halted at {failedGate.id} — {failedGate.name}
           </div>
           <p className="text-red-100 break-words">
-            {failedGate.disqualifierReason ?? failedGate.headline}
+            {sanitizePlainText(
+              failedGate.disqualifierReason ?? failedGate.headline,
+              500,
+            )}
           </p>
         </div>
       ) : null}
@@ -184,7 +214,7 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
               </div>
               {gainPct !== undefined && gainLabel ? (
                 <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 tabular-nums">
-                  -{gainPct.toFixed(0)}% {gainLabel}
+                  {formatCycleGainBadge(gainPct, gainLabel)}
                 </span>
               ) : null}
             </div>
@@ -204,12 +234,12 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
                       UNBOUNDED (ρ ≥ 1.0)
                     </div>
                     <div className="text-[11px] font-medium text-red-300 tabular-nums">
-                      +{metrics.weeklyBacklogDelta.toFixed(1)} items/wk backlog
+                      +{safeNonNeg(metrics.weeklyBacklogDelta).toFixed(1)} items/wk backlog
                     </div>
                   </div>
                 ) : (
                   <div className="text-base font-bold text-white tabular-nums">
-                    {metrics.totalCycleHours.toFixed(1)}h
+                    {formatHours(metrics.totalCycleHours, 1)}
                   </div>
                 )}
               </div>
@@ -217,10 +247,10 @@ export function VerdictHeader({ report }: VerdictHeaderProps) {
 
             {!metrics.isUnstable ? (
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400 tabular-nums">
-                <span>Prep {metrics.prepHours.toFixed(2)}h</span>
-                <span>Batch {metrics.batchWaitHours.toFixed(1)}h</span>
-                <span>Queue {metrics.queueWaitHours.toFixed(1)}h</span>
-                <span>Verify {metrics.effectiveReviewHours.toFixed(2)}h</span>
+                <span>Prep {formatHours(metrics.prepHours, 2)}</span>
+                <span>Batch {formatHours(metrics.batchWaitHours, 1)}</span>
+                <span>Queue {formatHours(metrics.queueWaitHours, 1)}</span>
+                <span>Verify {formatHours(metrics.effectiveReviewHours, 2)}</span>
               </div>
             ) : null}
           </div>

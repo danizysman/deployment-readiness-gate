@@ -1,3 +1,9 @@
+import {
+  normalizeDisplayZero,
+  safeClampInt,
+  safeClampUnit,
+  safeNonNeg,
+} from './math.ts';
 import { computeCycleGainPct } from './queuing.ts';
 import type {
   AsymmetricRiskMetrics,
@@ -72,12 +78,15 @@ function evaluateGate2(ctx: GateContext): GateEvaluation {
   );
 
   if (aiBridged.isUnstable) {
+    const rhoLabel = Number.isFinite(aiBridged.utilization)
+      ? aiBridged.utilization.toFixed(2)
+      : '∞';
     return {
       id: 'G2_WORKFLOW_DEPENDENCIES',
       name: 'Workflow Dependencies & Queuing',
       status: 'DISQUALIFIED',
-      headline: `Downstream review queue unstable (rho = ${aiBridged.utilization.toFixed(2)} >= 1.0)`,
-      disqualifierReason: `Disqualified: AI-Bridged utilization hits ${aiBridged.utilization.toFixed(2)}, accumulating ${aiBridged.weeklyBacklogDelta.toFixed(1)} unreviewed items/week.`,
+      headline: `Downstream review queue unstable (rho = ${rhoLabel} >= 1.0)`,
+      disqualifierReason: `Disqualified: AI-Bridged utilization hits ${rhoLabel}, accumulating ${aiBridged.weeklyBacklogDelta.toFixed(1)} unreviewed items/week.`,
       remediationAction:
         'Increase provenance coverage, expand pooled reviewer capacity, or enable safe auto-routing to bring bridged utilization below 0.80.',
       kortexStage: '1. Strategy & Tokenomics',
@@ -98,7 +107,8 @@ function evaluateGate2(ctx: GateContext): GateEvaluation {
   }
 
   const nearSaturation = aiBridged.utilization >= 0.8;
-  const monolithicBatch = input.batchSize > 1;
+  const batchSize = safeClampInt(input.batchSize, 1, 10_000);
+  const monolithicBatch = batchSize > 1;
 
   if (nearSaturation || monolithicBatch) {
     const warnings: string[] = [];
@@ -109,7 +119,7 @@ function evaluateGate2(ctx: GateContext): GateEvaluation {
     }
     if (monolithicBatch) {
       warnings.push(
-        `monolithic batching (B = ${input.batchSize}) requires strict rollout of rolling review (B = 1)`,
+        `monolithic batching (B = ${batchSize}) requires strict rollout of rolling review (B = 1)`,
       );
     }
     return {
@@ -181,18 +191,21 @@ function evaluateGate3(input: WorkflowInput): GateEvaluation {
 function evaluateGate4(ctx: GateContext): GateEvaluation {
   const { input, risk } = ctx;
   const reasons: string[] = [];
+  const observedFp = safeClampUnit(input.observedFalsePositiveRate);
+  const realizationRate = safeClampUnit(input.capacityRealizationRate);
+  const displayNetValue = normalizeDisplayZero(risk.weeklyNetEconomicValue, 0);
 
   if (!risk.isAutoRouteEconomicallySafe) {
     reasons.push(
-      `observed false-positive rate (${(input.observedFalsePositiveRate * 100).toFixed(2)}%) exceeds break-even ceiling (${(risk.maxTolerableFpRate * 100).toFixed(2)}%)`,
+      `observed false-positive rate (${(observedFp * 100).toFixed(2)}%) exceeds break-even ceiling (${(risk.maxTolerableFpRate * 100).toFixed(2)}%)`,
     );
   }
   if (risk.weeklyNetEconomicValue <= 0) {
     reasons.push(
-      `weekly net economic value is non-positive ($${risk.weeklyNetEconomicValue.toFixed(0)}/wk)`,
+      `weekly net economic value is non-positive ($${displayNetValue.toFixed(0)}/wk)`,
     );
   }
-  if (!input.hasDemandAbsorptionPlan && input.capacityRealizationRate < 0.25) {
+  if (!input.hasDemandAbsorptionPlan && realizationRate < 0.25) {
     reasons.push(
       'no demand-absorption plan with capacity realization below 25%',
     );
@@ -215,7 +228,7 @@ function evaluateGate4(ctx: GateContext): GateEvaluation {
     id: 'G4_VALUE_CAPTURE',
     name: 'Value Capture & Error Economics',
     status: 'PASS',
-    headline: `Positive net value ($${risk.weeklyNetEconomicValue.toFixed(0)}/wk) within FP ceiling`,
+    headline: `Positive net value ($${displayNetValue.toFixed(0)}/wk) within FP ceiling`,
     remediationAction:
       'Track production false-positive rate against break-even ceiling on every model update.',
     kortexStage: '4. Evaluation & ROI',
@@ -225,7 +238,8 @@ function evaluateGate4(ctx: GateContext): GateEvaluation {
 function evaluateGate5(ctx: GateContext): GateEvaluation {
   const { input, risk } = ctx;
   const weeklySmeCost =
-    Math.max(0, input.weeklySmeEvalHours) * Math.max(0, input.smeHourlyCost);
+    safeNonNeg(input.weeklySmeEvalHours) * safeNonNeg(input.smeHourlyCost);
+  const teamCount = safeClampInt(input.targetTeamCount, 1, 100);
 
   if (weeklySmeCost > risk.weeklyGrossSavings) {
     return {
@@ -233,19 +247,19 @@ function evaluateGate5(ctx: GateContext): GateEvaluation {
       name: 'Resource Allocation & Multi-Team TCO',
       status: 'DISQUALIFIED',
       headline: 'SME evaluation overhead exceeds gross labor savings',
-      disqualifierReason: `Disqualified: weekly SME eval cost ($${weeklySmeCost.toFixed(0)}/wk) exceeds gross labor saved ($${risk.weeklyGrossSavings.toFixed(0)}/wk).`,
+      disqualifierReason: `Disqualified: weekly SME eval cost ($${normalizeDisplayZero(weeklySmeCost, 0).toFixed(0)}/wk) exceeds gross labor saved ($${normalizeDisplayZero(risk.weeklyGrossSavings, 0).toFixed(0)}/wk).`,
       remediationAction:
         'Automate golden-set regression checks and amortize SME rubric maintenance across a shared skill foundation.',
       kortexStage: '3. Cognitive Enablement',
     };
   }
 
-  if (input.targetTeamCount >= 2 && !input.usesSharedSkillFoundation) {
+  if (teamCount >= 2 && !input.usesSharedSkillFoundation) {
     return {
       id: 'G5_RESOURCE_TCO',
       name: 'Resource Allocation & Multi-Team TCO',
       status: 'WARN',
-      headline: `Bespoke builds across ${input.targetTeamCount} teams forfeit shared TCO savings`,
+      headline: `Bespoke builds across ${teamCount} teams forfeit shared TCO savings`,
       remediationAction:
         'Consolidate onto a shared SKILL.md / MCP core with local eval configs to capture Year-1 savings past Team 2.',
       kortexStage: '3. Cognitive Enablement',
@@ -257,8 +271,8 @@ function evaluateGate5(ctx: GateContext): GateEvaluation {
     name: 'Resource Allocation & Multi-Team TCO',
     status: 'PASS',
     headline:
-      input.targetTeamCount >= 2
-        ? `Shared foundation scales across ${input.targetTeamCount} teams`
+      teamCount >= 2
+        ? `Shared foundation scales across ${teamCount} teams`
         : 'SME evaluation budget sustainable relative to gross savings',
     remediationAction:
       'Audit model churn and token spend monthly against Year-1 TCO benchmarks.',
@@ -267,9 +281,15 @@ function evaluateGate5(ctx: GateContext): GateEvaluation {
 }
 
 function evaluateGate6(input: WorkflowInput): GateEvaluation {
+  const pilotWeeks = safeClampInt(input.pilotWeeks, 1, 104);
+  const transferWeeks = safeClampInt(
+    input.internalOwnershipTransferWeeks,
+    1,
+    104,
+  );
   const missingKill = !input.hasQuantitativeKillCriteria;
-  const pilotTooLong = input.pilotWeeks > 12;
-  const transferTooSlow = input.internalOwnershipTransferWeeks > 16;
+  const pilotTooLong = pilotWeeks > 12;
+  const transferTooSlow = transferWeeks > 16;
 
   if (missingKill || pilotTooLong || transferTooSlow) {
     const reasons: string[] = [];
@@ -277,11 +297,11 @@ function evaluateGate6(input: WorkflowInput): GateEvaluation {
       reasons.push('no quantitative kill criteria defined');
     }
     if (pilotTooLong) {
-      reasons.push(`pilot duration (${input.pilotWeeks}w) exceeds 12 weeks`);
+      reasons.push(`pilot duration (${pilotWeeks}w) exceeds 12 weeks`);
     }
     if (transferTooSlow) {
       reasons.push(
-        `internal ownership transfer (${input.internalOwnershipTransferWeeks}w) exceeds 16 weeks`,
+        `internal ownership transfer (${transferWeeks}w) exceeds 16 weeks`,
       );
     }
     return {
@@ -296,12 +316,12 @@ function evaluateGate6(input: WorkflowInput): GateEvaluation {
     };
   }
 
-  if (input.internalOwnershipTransferWeeks > 8) {
+  if (transferWeeks > 8) {
     return {
       id: 'G6_INVESTMENT_EXIT',
       name: 'Investment Gates & Ownership Transfer',
       status: 'WARN',
-      headline: `Ownership transfer (${input.internalOwnershipTransferWeeks}w) exceeds 8-week target`,
+      headline: `Ownership transfer (${transferWeeks}w) exceeds 8-week target`,
       remediationAction:
         'Schedule paired eval-rubric handoff sessions starting Week 3 so internal owners lead by Week 8.',
       kortexStage: '4. Evaluation & ROI',
@@ -312,7 +332,7 @@ function evaluateGate6(input: WorkflowInput): GateEvaluation {
     id: 'G6_INVESTMENT_EXIT',
     name: 'Investment Gates & Ownership Transfer',
     status: 'PASS',
-    headline: `${input.pilotWeeks}w bounded pilot with Week ${input.internalOwnershipTransferWeeks} internal ownership transfer`,
+    headline: `${pilotWeeks}w bounded pilot with Week ${transferWeeks} internal ownership transfer`,
     remediationAction:
       'Execute formal Week-6 / end-of-pilot kill-gate review against target KPIs.',
     kortexStage: '4. Evaluation & ROI',

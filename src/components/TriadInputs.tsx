@@ -1,3 +1,4 @@
+import { safeClampInt } from '../engine/math.ts';
 import type { StructuralTrap, WorkflowInput } from '../types/readiness.ts';
 import { BenchmarkTooltip } from './BenchmarkTooltip.tsx';
 
@@ -59,7 +60,7 @@ export function TriadInputs({
   return (
     <section
       aria-label="Tech Governance Organization Triad"
-      className="rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-4"
+      className="no-print rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
@@ -81,7 +82,7 @@ export function TriadInputs({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {TRIAD_AXES.map((axis) => {
-          const score = input[axis.key];
+          const score = safeClampInt(input[axis.key], 0, 6);
           const aligned = score >= 4;
           return (
             <div
