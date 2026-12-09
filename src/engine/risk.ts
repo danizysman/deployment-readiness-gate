@@ -1,3 +1,4 @@
+import { safeClampUnit, safeNonNeg } from './math.ts';
 import type {
   AsymmetricRiskMetrics,
   StateQueueMetrics,
@@ -6,10 +7,7 @@ import type {
 
 const WEEKS_PER_MONTH = 4.333;
 const UNPLANNED_REALIZATION_CAP = 0.15;
-
-function clampUnit(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
+const FP_TOLERANCE_EPSILON = 1e-12;
 
 /**
  * Computes unit verification cost, false-positive break-even ceiling, and realization-adjusted net weekly value.
@@ -19,13 +17,18 @@ export function computeAsymmetricRisk(
   baseline: StateQueueMetrics,
   aiBridged: StateQueueMetrics,
 ): AsymmetricRiskMetrics {
-  const reviewerHourlyCost = Math.max(0, input.reviewerHourlyCost);
-  const downstreamErrorCost = Math.max(0, input.downstreamErrorCost);
-  const autoRouteShare = clampUnit(input.autoRouteShare);
-  const observedFalsePositiveRate = clampUnit(input.observedFalsePositiveRate);
-  const arrivalRate = Math.max(0, input.arrivalRatePerWeek);
+  const reviewerHourlyCost = safeNonNeg(input.reviewerHourlyCost);
+  const downstreamErrorCost = safeNonNeg(input.downstreamErrorCost);
+  const autoRouteShare = safeClampUnit(input.autoRouteShare);
+  const observedFalsePositiveRate = safeClampUnit(input.observedFalsePositiveRate);
+  const arrivalRate = safeNonNeg(input.arrivalRatePerWeek);
 
-  const unitReviewCost = aiBridged.effectiveReviewHours * reviewerHourlyCost;
+  const baselinePrepHours = safeNonNeg(baseline.prepHours);
+  const baselineVerifyHours = safeNonNeg(baseline.effectiveReviewHours);
+  const bridgedPrepHours = safeNonNeg(aiBridged.prepHours);
+  const bridgedVerifyHours = safeNonNeg(aiBridged.effectiveReviewHours);
+
+  const unitReviewCost = bridgedVerifyHours * reviewerHourlyCost;
 
   const maxTolerableFpRate =
     downstreamErrorCost <= 0
@@ -34,28 +37,34 @@ export function computeAsymmetricRisk(
   const minRequiredPrecision = 1 - maxTolerableFpRate;
 
   const isAutoRouteEconomicallySafe =
-    autoRouteShare === 0 || observedFalsePositiveRate <= maxTolerableFpRate;
+    autoRouteShare === 0 ||
+    observedFalsePositiveRate <= maxTolerableFpRate + FP_TOLERANCE_EPSILON;
 
-  const baselineLaborCost =
-    arrivalRate *
-    (baseline.prepHours + baseline.effectiveReviewHours) *
-    reviewerHourlyCost;
+  const baselineUnitHours = baselinePrepHours + baselineVerifyHours;
+  const bridgedUnitHours =
+    bridgedPrepHours + (1 - autoRouteShare) * bridgedVerifyHours;
 
   const weeklyReviewLaborCost =
-    arrivalRate * aiBridged.prepHours * reviewerHourlyCost +
+    arrivalRate * bridgedPrepHours * reviewerHourlyCost +
     arrivalRate * (1 - autoRouteShare) * unitReviewCost;
 
-  const weeklyGrossSavings = Math.max(
-    0,
-    baselineLaborCost - weeklyReviewLaborCost,
-  );
+  const rawGrossSavings =
+    arrivalRate * (baselineUnitHours - bridgedUnitHours) * reviewerHourlyCost;
+  const weeklyGrossSavings = Number.isFinite(rawGrossSavings)
+    ? Math.max(0, rawGrossSavings)
+    : rawGrossSavings > 0
+      ? Number.MAX_VALUE
+      : 0;
 
-  const rawRealizationRate = clampUnit(input.capacityRealizationRate);
+  const rawRealizationRate = safeClampUnit(input.capacityRealizationRate);
   const effectiveRealizationRate = input.hasDemandAbsorptionPlan
     ? rawRealizationRate
     : Math.min(rawRealizationRate, UNPLANNED_REALIZATION_CAP);
 
-  const weeklyRealizedSavings = effectiveRealizationRate * weeklyGrossSavings;
+  const weeklyRealizedSavings =
+    effectiveRealizationRate === 0
+      ? 0
+      : effectiveRealizationRate * weeklyGrossSavings;
 
   const weeklyExpectedErrorCost =
     arrivalRate *
@@ -63,17 +72,22 @@ export function computeAsymmetricRisk(
     observedFalsePositiveRate *
     downstreamErrorCost;
 
-  const monthlyOpsCost = Math.max(0, input.monthlyInfraAndTokenCost);
-  const annualModelChurnPct = Math.max(0, input.annualModelChurnPct);
+  const monthlyOpsCost = safeNonNeg(input.monthlyInfraAndTokenCost);
+  const annualModelChurnPct = safeNonNeg(input.annualModelChurnPct);
   const weeklySmeCost =
-    Math.max(0, input.weeklySmeEvalHours) * Math.max(0, input.smeHourlyCost);
+    safeNonNeg(input.weeklySmeEvalHours) * safeNonNeg(input.smeHourlyCost);
 
   const weeklyOverheadCost =
     (monthlyOpsCost * (1 + annualModelChurnPct)) / WEEKS_PER_MONTH +
     weeklySmeCost;
 
-  const weeklyNetEconomicValue =
+  const rawNetValue =
     weeklyRealizedSavings - weeklyExpectedErrorCost - weeklyOverheadCost;
+  const weeklyNetEconomicValue = Number.isFinite(rawNetValue)
+    ? rawNetValue
+    : Number.isFinite(weeklyRealizedSavings)
+      ? -Number.MAX_VALUE
+      : 0;
 
   return {
     unitReviewCost,

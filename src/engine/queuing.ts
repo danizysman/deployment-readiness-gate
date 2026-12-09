@@ -1,4 +1,8 @@
+import { safeClampUnit, safeNonNeg } from './math.ts';
 import type { StateQueueMetrics, WorkflowInput } from '../types/readiness.ts';
+
+const RHO_STABILITY_EPSILON = 1e-12;
+const MAX_FINITE_GAIN_MAGNITUDE = 999_999;
 
 interface StateQueueParams {
   label: StateQueueMetrics['label'];
@@ -16,10 +20,6 @@ export interface QueueSimulationResult {
   bridgedVsNaiveCycleGainPct: number;
 }
 
-function clampUnit(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
-
 /**
  * Computes Sakasegawa G/G/c queuing and cycle-time metrics for a single workflow state.
  */
@@ -27,21 +27,23 @@ export function computeStateQueueMetrics(
   input: WorkflowInput,
   params: StateQueueParams,
 ): StateQueueMetrics {
-  const prepHours = Math.max(0, params.prepHours);
-  const provenanceCoverage = clampUnit(params.provenanceCoverage);
-  const autoRouteShare = clampUnit(params.autoRouteShare);
-  const batchSize = Math.max(1, params.batchSize);
+  const prepHours = safeNonNeg(params.prepHours);
+  const provenanceCoverage = safeClampUnit(params.provenanceCoverage);
+  const autoRouteShare = safeClampUnit(params.autoRouteShare);
+  const batchSize = Number.isFinite(params.batchSize)
+    ? Math.max(1, params.batchSize)
+    : 1;
 
-  const baseReviewHours = Math.max(0, input.baseReviewHours);
-  const crossCheckHours = Math.max(0, input.crossCheckHours);
+  const baseReviewHours = safeNonNeg(input.baseReviewHours);
+  const crossCheckHours = safeNonNeg(input.crossCheckHours);
   const effectiveReviewHours =
     baseReviewHours + (1 - provenanceCoverage) * crossCheckHours;
 
-  const reviewerCount = Math.max(0, input.reviewerCount);
-  const reviewHoursPerWeek = Math.max(0, input.reviewHoursPerReviewerWeek);
+  const reviewerCount = safeNonNeg(input.reviewerCount);
+  const reviewHoursPerWeek = safeNonNeg(input.reviewHoursPerReviewerWeek);
   const pooledCapacityHoursWeek = reviewerCount * reviewHoursPerWeek;
 
-  const arrivalRate = Math.max(0, input.arrivalRatePerWeek);
+  const arrivalRate = safeNonNeg(input.arrivalRatePerWeek);
   const effectiveArrivalRate = arrivalRate * (1 - autoRouteShare);
 
   let utilization: number;
@@ -54,7 +56,10 @@ export function computeStateQueueMetrics(
       (effectiveArrivalRate * effectiveReviewHours) / pooledCapacityHoursWeek;
   }
 
-  const isUnstable = utilization >= 1.0;
+  const isUnstable = utilization >= 1.0 - RHO_STABILITY_EPSILON;
+  if (isUnstable && utilization < 1.0) {
+    utilization = 1.0;
+  }
 
   let weeklyBacklogDelta = 0;
   if (isUnstable && effectiveReviewHours > 0) {
@@ -64,7 +69,7 @@ export function computeStateQueueMetrics(
     );
   }
 
-  const workHoursPerWeek = Math.max(0, input.workHoursPerWeek);
+  const workHoursPerWeek = safeNonNeg(input.workHoursPerWeek);
   const batchWaitHours =
     batchSize <= 1 || arrivalRate <= 0
       ? 0
@@ -77,7 +82,7 @@ export function computeStateQueueMetrics(
     queueWaitHours = 0;
   } else {
     const scvAverage =
-      (Math.max(0, input.arrivalScv) + Math.max(0, input.serviceScv)) / 2;
+      (safeNonNeg(input.arrivalScv) + safeNonNeg(input.serviceScv)) / 2;
     const exponent = Math.sqrt(2 * (reviewerCount + 1)) - 1;
     const utilizationFactor =
       Math.pow(utilization, exponent) / (reviewerCount * (1 - utilization));
@@ -120,7 +125,11 @@ export function computeCycleGainPct(
   if (fromCycleHours <= 0) {
     return 0;
   }
-  return ((fromCycleHours - toCycleHours) / fromCycleHours) * 100;
+  const rawPct = ((fromCycleHours - toCycleHours) / fromCycleHours) * 100;
+  if (!Number.isFinite(rawPct)) {
+    return rawPct > 0 ? 100 : -MAX_FINITE_GAIN_MAGNITUDE;
+  }
+  return rawPct;
 }
 
 /**

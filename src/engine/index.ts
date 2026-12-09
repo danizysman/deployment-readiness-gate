@@ -7,7 +7,7 @@ import type { ReadinessReport, WorkflowInput } from '../types/readiness.ts';
 
 export { computeAllQueueStates, computeCycleGainPct, computeStateQueueMetrics } from './queuing.ts';
 export { computeAsymmetricRisk } from './risk.ts';
-export { computeTcoCurve } from './tco.ts';
+export { computeTcoCurve, computeTcoForTeams } from './tco.ts';
 export { evaluateTriad } from './triad.ts';
 export { evaluateGates } from './gates.ts';
 
