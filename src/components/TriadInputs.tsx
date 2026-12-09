@@ -1,0 +1,136 @@
+import type { StructuralTrap, WorkflowInput } from '../types/readiness.ts';
+import { BenchmarkTooltip } from './BenchmarkTooltip.tsx';
+
+interface TriadInputsProps {
+  input: WorkflowInput;
+  triadTrap: StructuralTrap;
+  triadDiagnosis: string;
+  onChange: (patch: Partial<WorkflowInput>) => void;
+}
+
+const TRAP_BADGE_CLASS: Record<StructuralTrap, string> = {
+  BRIDGED_DEPLOYMENT: 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass',
+  MANUAL_HANDOFF_BOTTLENECK: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
+  ISOLATED_PILOT_TRAP: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
+  BUREAUCRATIC_STAGNATION: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
+  UNALIGNED_FOUNDATION: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
+};
+
+interface TriadAxisItem {
+  id: string;
+  key: 'triadTechScore' | 'triadGovScore' | 'triadOrgScore';
+  label: string;
+  description: string;
+  benchmark?: string;
+}
+
+const TRIAD_AXES: readonly TriadAxisItem[] = [
+  {
+    id: 'triad-tech',
+    key: 'triadTechScore',
+    label: 'Technology Readiness (0–6)',
+    description: 'Provenance citations, structured outputs, and automated eval harnesses.',
+  },
+  {
+    id: 'triad-gov',
+    key: 'triadGovScore',
+    label: 'Governance & Security (0–6)',
+    description: 'Least-privilege access, version-bound audit logs, and shadow-AI controls.',
+    benchmark:
+      'AvePoint (2025): 88.4% of organizations experienced AI agent security/data breaches; missing governance triggers a 5.92-month average deployment delay.',
+  },
+  {
+    id: 'triad-org',
+    key: 'triadOrgScore',
+    label: 'Organizational Readiness (0–6)',
+    description: 'Rolling review cadence, demand-absorption plan, and internal ownership transfer.',
+  },
+];
+
+/**
+ * Interactive 0–6 Tech x Governance x Organization alignment sliders and structural trap readout.
+ */
+export function TriadInputs({
+  input,
+  triadTrap,
+  triadDiagnosis,
+  onChange,
+}: TriadInputsProps) {
+  return (
+    <section
+      aria-label="Tech Governance Organization Triad"
+      className="rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-4"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-semibold text-white">
+            Tech × Governance × Organization Triad
+          </h2>
+          <p className="text-xs text-slate-400">
+            All three pillars must score ≥ 4 / 6 to achieve a Bridged Deployment.
+          </p>
+        </div>
+
+        <span
+          data-testid="triad-trap-badge"
+          className={`inline-flex shrink-0 self-start sm:self-auto items-center rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide ${TRAP_BADGE_CLASS[triadTrap]}`}
+        >
+          {triadTrap}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {TRIAD_AXES.map((axis) => {
+          const score = input[axis.key];
+          const aligned = score >= 4;
+          return (
+            <div
+              key={axis.id}
+              className="min-w-0 rounded-lg border border-kortex-border bg-kortex-bg/60 p-3 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex items-center gap-1 flex-wrap">
+                  <label htmlFor={axis.id} className="text-xs font-medium text-slate-200">
+                    {axis.label}
+                  </label>
+                  {axis.benchmark ? (
+                    <BenchmarkTooltip label={axis.label} benchmark={axis.benchmark} />
+                  ) : null}
+                </div>
+                <span
+                  className={`shrink-0 text-xs font-bold tabular-nums ${
+                    aligned ? 'text-kortex-pass' : 'text-kortex-warn'
+                  }`}
+                >
+                  {score} / 6
+                </span>
+              </div>
+
+              <input
+                id={axis.id}
+                type="range"
+                min={0}
+                max={6}
+                step={1}
+                value={score}
+                onChange={(event) => onChange({ [axis.key]: Number(event.target.value) })}
+                className="w-full cursor-pointer"
+              />
+
+              <p className="text-[11px] leading-relaxed text-slate-400 break-words">
+                {axis.description}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      <p
+        data-testid="triad-diagnosis"
+        className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-3 text-xs leading-relaxed text-slate-300 break-words"
+      >
+        {triadDiagnosis}
+      </p>
+    </section>
+  );
+}

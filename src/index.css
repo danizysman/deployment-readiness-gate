@@ -9,3 +9,16 @@
   --color-kortex-warn: #f59e0b;
   --color-kortex-fail: #ef4444;
 }
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-kortex-bg);
+    color: #f1f5f9;
+    overflow-x: hidden;
+  }
+
+  input[type='range'] {
+    accent-color: var(--color-kortex-accent);
+  }
+}
