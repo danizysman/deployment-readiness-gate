@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { CycleWaterfallChart } from './components/charts/CycleWaterfallChart.tsx';
+import { TcoScalingChart } from './components/charts/TcoScalingChart.tsx';
+import { TriadMatrixCard } from './components/charts/TriadMatrixCard.tsx';
 import { GateAccordion } from './components/GateAccordion.tsx';
 import { PresetBar } from './components/PresetBar.tsx';
 import { SensitivityControls } from './components/SensitivityControls.tsx';
@@ -51,6 +54,22 @@ export function App() {
 
         <VerdictHeader report={report} />
 
+        <section
+          aria-label="Queuing and TCO Visual Diagnostics"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+        >
+          <div className="lg:col-span-6 min-w-0">
+            <CycleWaterfallChart report={report} />
+          </div>
+          <div className="lg:col-span-6 min-w-0">
+            <TcoScalingChart
+              report={report}
+              targetTeamCount={input.targetTeamCount}
+              usesSharedSkillFoundation={input.usesSharedSkillFoundation}
+            />
+          </div>
+        </section>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 min-w-0 space-y-5">
             <GateAccordion
@@ -60,6 +79,14 @@ export function App() {
               input={input}
               report={report}
               onChange={handleUpdateInput}
+            />
+
+            <TriadMatrixCard
+              techScore={input.triadTechScore}
+              govScore={input.triadGovScore}
+              orgScore={input.triadOrgScore}
+              triadTrap={report.triadTrap}
+              triadDiagnosis={report.triadDiagnosis}
             />
 
             <TriadInputs
