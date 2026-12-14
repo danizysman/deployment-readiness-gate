@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { safeClampInt, safeClampUnit, safeNonNeg } from '../engine/math.ts';
 import type { ReadinessReport, WorkflowInput } from '../types/readiness.ts';
@@ -40,15 +41,15 @@ function SliderControl({
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-kortex-border bg-kortex-bg/60 p-3">
+    <div className="space-y-1.5 rounded-lg border border-border bg-canvas/70 p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-          <label htmlFor={id} className="text-xs font-medium text-slate-200 break-words">
+          <label htmlFor={id} className="text-xs font-medium text-ink break-words">
             {label}
           </label>
           {benchmark ? <BenchmarkTooltip label={label} benchmark={benchmark} /> : null}
         </div>
-        <span className="shrink-0 text-xs font-semibold text-kortex-accent tabular-nums">
+        <span className="shrink-0 font-mono text-xs font-semibold text-terracotta-hover tabular-nums">
           {displayValue}
         </span>
       </div>
@@ -86,19 +87,19 @@ function SliderControl({
             }
           }}
           onBlur={() => setDraft(null)}
-          className="w-20 shrink-0 rounded border border-kortex-border bg-kortex-bg px-2 py-1 text-right text-xs text-slate-100 tabular-nums focus:border-kortex-accent focus:outline-none"
+          className="w-20 shrink-0 rounded border border-border bg-surface px-2 py-1 text-right font-mono text-xs text-ink tabular-nums focus:border-terracotta-hover focus:outline-none"
         />
       </div>
 
       {helperText ? (
-        <p className="text-[11px] text-slate-400 break-words">{helperText}</p>
+        <p className="text-[11px] text-ink-muted break-words">{helperText}</p>
       ) : null}
     </div>
   );
 }
 
 /**
- * Live simulation controls for queuing physics, error economics, realization, and multi-team TCO.
+ * Live simulation controls with progressive disclosure inside the 380px configuration drawer.
  */
 export function SensitivityControls({
   input,
@@ -109,6 +110,10 @@ export function SensitivityControls({
   const reviewerCount = safeClampInt(input.reviewerCount, 0, 25);
   const reviewHoursPerWeek = safeClampInt(input.reviewHoursPerReviewerWeek, 1, 60);
   const batchSize = safeClampInt(input.batchSize, 1, 100);
+  const arrivalScv = Math.min(5, Math.max(0, Number(safeNonNeg(input.arrivalScv).toFixed(2))));
+  const serviceScv = Math.min(5, Math.max(0, Number(safeNonNeg(input.serviceScv).toFixed(2))));
+  const weeklySmeEvalHours = safeClampInt(input.weeklySmeEvalHours, 0, 40);
+  const annualChurnPct = Math.round(safeClampUnit(input.annualModelChurnPct) * 100);
   const targetTeamCount = safeClampInt(input.targetTeamCount, 1, 15);
   const provenancePct = Math.round(safeClampUnit(input.provenanceCoverage) * 100);
   const autoRoutePct = Math.round(safeClampUnit(input.autoRouteShare) * 100);
@@ -122,20 +127,20 @@ export function SensitivityControls({
   return (
     <aside
       aria-label="Sensitivity and Economic Controls"
-      className="no-print rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-5"
+      className="no-print rounded-xl border border-border bg-surface p-4 space-y-5"
     >
       <div className="space-y-1">
-        <h2 className="text-sm sm:text-base font-semibold text-white">
-          Queuing & Economic Sensitivity
+        <h2 className="font-serif text-base text-ink">
+          Queuing &amp; Economic Sensitivity
         </h2>
-        <p className="text-xs text-slate-400">
-          Adjust live capacity, provenance, error boundaries, and scaling architecture.
+        <p className="text-xs text-ink-muted">
+          Adjust primary queuing levers first, then expand Advanced Physics for variance and churn.
         </p>
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          1. Queuing & Verification Physics
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          1. Primary Queuing Levers
         </h3>
 
         <SliderControl
@@ -163,17 +168,6 @@ export function SensitivityControls({
         />
 
         <SliderControl
-          id="ctrl-review-hours"
-          label="Review Hours / Reviewer / Week (H_rev)"
-          value={reviewHoursPerWeek}
-          min={1}
-          max={60}
-          step={1}
-          displayValue={`${reviewHoursPerWeek}h/wk`}
-          onChange={(val) => onChange({ reviewHoursPerReviewerWeek: Math.round(val) })}
-        />
-
-        <SliderControl
           id="ctrl-provenance"
           label="Provenance Coverage (r_prov)"
           value={provenancePct}
@@ -197,11 +191,92 @@ export function SensitivityControls({
           benchmark="Monolithic batches add (B−1)/(2λ)·W_wk wait lag before review begins; rolling review (B=1) eliminates batch accumulation delay."
           onChange={(val) => onChange({ batchSize: Math.max(1, Math.round(val)) })}
         />
+
+        <details
+          data-testid="advanced-physics-details"
+          className="group rounded-lg border border-border bg-canvas/50"
+        >
+          <summary
+            data-testid="advanced-physics-summary"
+            className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-ink select-none hover:text-terracotta-hover transition-colors"
+          >
+            <span>Advanced Physics</span>
+            <ChevronDown
+              className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+
+          <div className="space-y-2.5 border-t border-border p-3">
+            <SliderControl
+              id="ctrl-arrival-scv"
+              label="Arrival Variance (c_a²)"
+              value={arrivalScv}
+              min={0}
+              max={5}
+              step={0.1}
+              displayValue={arrivalScv.toFixed(1)}
+              helperText="Squared coefficient of variation for arrivals (1.0 = Poisson)."
+              onChange={(val) => onChange({ arrivalScv: Number(val.toFixed(2)) })}
+            />
+
+            <SliderControl
+              id="ctrl-service-scv"
+              label="Service Variance (c_s²)"
+              value={serviceScv}
+              min={0}
+              max={5}
+              step={0.1}
+              displayValue={serviceScv.toFixed(1)}
+              helperText="Squared coefficient of variation for human review times."
+              onChange={(val) => onChange({ serviceScv: Number(val.toFixed(2)) })}
+            />
+
+            <SliderControl
+              id="ctrl-weekly-sme-hours"
+              label="Weekly SME Eval Hours"
+              value={weeklySmeEvalHours}
+              min={0}
+              max={40}
+              step={1}
+              displayValue={`${weeklySmeEvalHours}h/wk`}
+              helperText={`Weekly SME rubric cost: $${(weeklySmeEvalHours * safeNonNeg(input.smeHourlyCost)).toFixed(0)}/wk`}
+              onChange={(val) =>
+                onChange({ weeklySmeEvalHours: Math.max(0, Math.round(val)) })
+              }
+            />
+
+            <SliderControl
+              id="ctrl-annual-model-churn"
+              label="Annual Model Churn (%)"
+              value={annualChurnPct}
+              min={0}
+              max={100}
+              step={1}
+              displayValue={`${annualChurnPct}%`}
+              helperText="Annual prompt/eval maintenance multiplier on monthly infra spend."
+              onChange={(val) =>
+                onChange({ annualModelChurnPct: Math.max(0, Math.round(val)) / 100 })
+              }
+            />
+
+            <SliderControl
+              id="ctrl-review-hours"
+              label="Review Hours / Reviewer / Week (H_rev)"
+              value={reviewHoursPerWeek}
+              min={1}
+              max={60}
+              step={1}
+              displayValue={`${reviewHoursPerWeek}h/wk`}
+              onChange={(val) => onChange({ reviewHoursPerReviewerWeek: Math.round(val) })}
+            />
+          </div>
+        </details>
       </div>
 
-      <div className="space-y-2.5 pt-2 border-t border-kortex-border">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          2. Value Capture & Error Economics
+      <div className="space-y-2.5 pt-3 border-t border-border">
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          2. Value Capture &amp; Error Economics
         </h3>
 
         <SliderControl
@@ -245,28 +320,28 @@ export function SensitivityControls({
 
         <label
           htmlFor="ctrl-demand-absorption"
-          className="flex items-start gap-2.5 rounded-lg border border-kortex-border bg-kortex-bg/60 p-3 cursor-pointer hover:border-slate-600 transition-colors"
+          className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas/70 p-3 cursor-pointer hover:border-terracotta/60 transition-colors"
         >
           <input
             id="ctrl-demand-absorption"
             type="checkbox"
             checked={input.hasDemandAbsorptionPlan}
             onChange={(event) => onChange({ hasDemandAbsorptionPlan: event.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-600 bg-kortex-bg text-kortex-accent focus:ring-kortex-accent"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-terracotta-hover"
           />
           <span className="min-w-0 space-y-0.5">
-            <span className="block text-xs font-medium text-slate-200">
+            <span className="block text-xs font-medium text-ink">
               Demand-Absorption Plan Committed
             </span>
-            <span className="block text-[11px] text-slate-400 break-words">
+            <span className="block text-[11px] text-ink-muted break-words">
               Unlocks full α_real instead of 15% unabsorbed realization cap.
             </span>
           </span>
         </label>
       </div>
 
-      <div className="space-y-2.5 pt-2 border-t border-kortex-border">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <div className="space-y-2.5 pt-3 border-t border-border">
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           3. Multi-Team TCO Architecture
         </h3>
 
@@ -284,20 +359,20 @@ export function SensitivityControls({
 
         <label
           htmlFor="ctrl-shared-foundation"
-          className="flex items-start gap-2.5 rounded-lg border border-kortex-border bg-kortex-bg/60 p-3 cursor-pointer hover:border-slate-600 transition-colors"
+          className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas/70 p-3 cursor-pointer hover:border-terracotta/60 transition-colors"
         >
           <input
             id="ctrl-shared-foundation"
             type="checkbox"
             checked={input.usesSharedSkillFoundation}
             onChange={(event) => onChange({ usesSharedSkillFoundation: event.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-600 bg-kortex-bg text-kortex-accent focus:ring-kortex-accent"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-terracotta-hover"
           />
           <span className="min-w-0 space-y-0.5">
-            <span className="block text-xs font-medium text-slate-200">
+            <span className="block text-xs font-medium text-ink">
               Uses Shared SKILL.md / MCP Foundation
             </span>
-            <span className="block text-[11px] text-slate-400 break-words">
+            <span className="block text-[11px] text-ink-muted break-words">
               Prevents Gate 5 bespoke-build warning when scaling to 2+ teams.
             </span>
           </span>

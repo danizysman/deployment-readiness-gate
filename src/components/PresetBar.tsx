@@ -1,4 +1,4 @@
-import { RotateCcw, ShieldCheck } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { WORKFLOW_PRESETS } from '../data/presets.ts';
 
 interface PresetBarProps {
@@ -10,7 +10,7 @@ interface PresetBarProps {
 }
 
 /**
- * Top diagnostic bar with Kortex Intelligence branding, 4-preset switcher, and scenario title.
+ * Scenario baseline selector with plain-English failure-mode cards, editable title, and reset.
  */
 export function PresetBar({
   activePresetId,
@@ -20,18 +20,18 @@ export function PresetBar({
   onResetPreset,
 }: PresetBarProps) {
   return (
-    <header className="rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-4">
+    <section
+      aria-label="Scenario Baselines"
+      data-testid="preset-bar"
+      className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-4"
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-kortex-accent">
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Kortex Intelligence · Capital Gate</span>
+        <div className="min-w-0 space-y-0.5">
+          <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+            Pre-Seeded Operational Baselines
           </div>
-          <h1 className="text-lg sm:text-xl font-semibold text-white tracking-tight break-words">
-            Deployment Readiness Gate
-          </h1>
-          <p className="text-xs text-slate-400">
-            FDE 6-Gate Capital Audit · Sakasegawa G/G/c Queuing · Asymmetric Error Economics
+          <p className="text-xs text-ink-muted">
+            Select a benchmark case or customize the workflow title for your audit brief.
           </p>
         </div>
 
@@ -47,13 +47,13 @@ export function PresetBar({
               value={workflowTitle}
               onChange={(event) => onTitleChange(event.target.value)}
               placeholder="Workflow title..."
-              className="w-full rounded-lg border border-kortex-border bg-kortex-bg px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-kortex-accent focus:outline-none"
+              className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:border-terracotta-hover focus:outline-none"
             />
           </div>
           <button
             type="button"
             onClick={onResetPreset}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-kortex-border bg-kortex-bg px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-kortex-accent/60 hover:text-white transition-colors shrink-0"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Reset Preset</span>
@@ -64,7 +64,7 @@ export function PresetBar({
       <div
         role="group"
         aria-label="Calibrated workflow presets"
-        className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+        className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
       >
         {WORKFLOW_PRESETS.map((preset) => {
           const isActive = preset.id === activePresetId;
@@ -75,29 +75,29 @@ export function PresetBar({
               aria-pressed={isActive}
               data-preset-id={preset.id}
               onClick={() => onSelectPreset(preset.id)}
-              className={`min-w-0 text-left rounded-lg border p-3 transition-colors ${
+              className={`min-w-0 text-left rounded-lg border p-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
                 isActive
-                  ? 'border-kortex-accent bg-kortex-accent/10 text-white'
-                  : 'border-kortex-border bg-kortex-bg/60 text-slate-300 hover:border-slate-600 hover:bg-kortex-bg'
+                  ? 'border-terracotta-hover bg-terracotta/12 text-ink ring-1 ring-terracotta-hover/25'
+                  : 'border-border bg-canvas/70 text-ink hover:border-terracotta/60 hover:bg-canvas'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 text-xs font-semibold leading-snug break-words">
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 font-serif text-sm leading-snug text-ink break-words">
                   {preset.name}
                 </span>
                 {isActive ? (
-                  <span className="shrink-0 rounded bg-kortex-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-kortex-accent">
+                  <span className="shrink-0 rounded bg-terracotta-hover px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-surface">
                     Active
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400 break-words">
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted break-words">
                 {preset.subtitle}
               </p>
             </button>
           );
         })}
       </div>
-    </header>
+    </section>
   );
 }

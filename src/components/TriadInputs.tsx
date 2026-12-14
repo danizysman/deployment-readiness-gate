@@ -10,11 +10,11 @@ interface TriadInputsProps {
 }
 
 const TRAP_BADGE_CLASS: Record<StructuralTrap, string> = {
-  BRIDGED_DEPLOYMENT: 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass',
-  MANUAL_HANDOFF_BOTTLENECK: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  ISOLATED_PILOT_TRAP: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  BUREAUCRATIC_STAGNATION: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  UNALIGNED_FOUNDATION: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
+  BRIDGED_DEPLOYMENT: 'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink',
+  MANUAL_HANDOFF_BOTTLENECK: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  ISOLATED_PILOT_TRAP: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  BUREAUCRATIC_STAGNATION: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  UNALIGNED_FOUNDATION: 'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
 };
 
 interface TriadAxisItem {
@@ -60,38 +60,38 @@ export function TriadInputs({
   return (
     <section
       aria-label="Tech Governance Organization Triad"
-      className="no-print rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-4"
+      className="no-print rounded-xl border border-border bg-surface p-4 space-y-4"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-white">
-            Tech × Governance × Organization Triad
+      <div className="flex flex-col gap-2">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="font-serif text-base text-ink">
+            Tech &times; Governance &times; Organization Triad
           </h2>
-          <p className="text-xs text-slate-400">
-            All three pillars must score ≥ 4 / 6 to achieve a Bridged Deployment.
+          <p className="text-xs text-ink-muted">
+            All three pillars must score &ge; 4 / 6 to achieve a Bridged Deployment.
           </p>
         </div>
 
         <span
           data-testid="triad-trap-badge"
-          className={`inline-flex shrink-0 self-start sm:self-auto items-center rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide ${TRAP_BADGE_CLASS[triadTrap]}`}
+          className={`inline-flex shrink-0 self-start items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${TRAP_BADGE_CLASS[triadTrap]}`}
         >
           {triadTrap}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-2.5">
         {TRIAD_AXES.map((axis) => {
           const score = safeClampInt(input[axis.key], 0, 6);
           const aligned = score >= 4;
           return (
             <div
               key={axis.id}
-              className="min-w-0 rounded-lg border border-kortex-border bg-kortex-bg/60 p-3 space-y-2"
+              className="min-w-0 rounded-lg border border-border bg-canvas/70 p-3 space-y-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex items-center gap-1 flex-wrap">
-                  <label htmlFor={axis.id} className="text-xs font-medium text-slate-200">
+                  <label htmlFor={axis.id} className="text-xs font-medium text-ink">
                     {axis.label}
                   </label>
                   {axis.benchmark ? (
@@ -99,8 +99,8 @@ export function TriadInputs({
                   ) : null}
                 </div>
                 <span
-                  className={`shrink-0 text-xs font-bold tabular-nums ${
-                    aligned ? 'text-kortex-pass' : 'text-kortex-warn'
+                  className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                    aligned ? 'text-status-ready-ink' : 'text-status-risk-ink'
                   }`}
                 >
                   {score} / 6
@@ -118,7 +118,7 @@ export function TriadInputs({
                 className="w-full cursor-pointer"
               />
 
-              <p className="text-[11px] leading-relaxed text-slate-400 break-words">
+              <p className="text-[11px] leading-relaxed text-ink-muted break-words">
                 {axis.description}
               </p>
             </div>
@@ -128,7 +128,7 @@ export function TriadInputs({
 
       <p
         data-testid="triad-diagnosis"
-        className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-3 text-xs leading-relaxed text-slate-300 break-words"
+        className="rounded-lg border border-border bg-surface-muted/70 p-3 text-xs leading-relaxed text-ink break-words"
       >
         {triadDiagnosis}
       </p>

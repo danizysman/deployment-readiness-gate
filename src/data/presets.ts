@@ -11,7 +11,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
   {
     id: 'lending-memo',
     name: 'Corporate Lending Credit Memo',
-    subtitle: 'OpenAI FDE case: provenance citations rescue unstable credit committee queue',
+    subtitle: 'Drafting faster swamps credit reviewers unless inline citations cut file cross-checking.',
     input: {
       title: 'Corporate Lending Credit Memo',
       presetId: 'lending-memo',
@@ -67,7 +67,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
   {
     id: 'semi-manual',
     name: 'Semiconductor Reference Manual',
-    subtitle: '1,000-page spec review: rolling section handoffs crush 85h batch lag',
+    subtitle: '50-section batch handoffs stall for 85h until rolling section review removes wait lag.',
     input: {
       title: 'Semiconductor 1,000-Page Reference Manual',
       presetId: 'semi-manual',
@@ -123,7 +123,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
   {
     id: 'resume-trap',
     name: 'The Resume Screening Trap',
-    subtitle: 'Anti-pattern: faster AI shortlisting floods fixed hiring-manager interview bandwidth',
+    subtitle: 'Faster AI shortlisting floods fixed hiring-manager interview capacity with backlog.',
     input: {
       title: 'The Resume Screening Trap',
       presetId: 'resume-trap',
@@ -179,7 +179,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
   {
     id: 'compliance-triage',
     name: 'Compliance & Billing Anomaly Triage',
-    subtitle: 'High-volume auto-routing operating within 0.47% break-even false-positive ceiling',
+    subtitle: 'High-volume auto-routing stays profitable only under a 0.47% false-positive cap.',
     input: {
       title: 'Compliance & Billing Anomaly Triage',
       presetId: 'compliance-triage',
