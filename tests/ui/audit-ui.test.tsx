@@ -21,6 +21,10 @@ describe('Deployment Readiness Gate Audit UI', () => {
     expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
     expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('4.1h');
 
+    // READY auto-selects Triad Matrix; switch to Cycle Waterfall to inspect queue rows
+    expect(screen.getByTestId('chart-tab-triad')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('chart-tab-waterfall'));
+
     const baselineRow = screen.getByTestId('waterfall-row-BASELINE');
     expect(baselineRow).toHaveTextContent('UNBOUNDED (+4.4/wk)');
 
@@ -41,8 +45,10 @@ describe('Deployment Readiness Gate Audit UI', () => {
     fireEvent.change(titleInput, { target: { value: 'Custom Modified Workflow' } });
     expect(titleInput).toHaveValue('Custom Modified Workflow');
 
+    const caseStudySelect = screen.getByTestId('case-study-select');
+
     // Switch to semi-manual
-    fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'semi-manual' } });
     expect(titleInput).toHaveValue('Semiconductor 1,000-Page Reference Manual');
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('AT RISK');
     expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('5 / 6 Gates');
@@ -50,7 +56,7 @@ describe('Deployment Readiness Gate Audit UI', () => {
     expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('1.9h');
 
     // Switch to resume-trap
-    fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
     expect(
       within(screen.getByTestId('gate-item-G2_WORKFLOW_DEPENDENCIES')).getByTestId(
@@ -63,7 +69,7 @@ describe('Deployment Readiness Gate Audit UI', () => {
     );
 
     // Switch to compliance-triage
-    fireEvent.click(screen.getByRole('button', { name: /Compliance & Billing Anomaly Triage/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'compliance-triage' } });
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
     expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
     expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('0.3h');
@@ -72,7 +78,10 @@ describe('Deployment Readiness Gate Audit UI', () => {
   it('updates gate disqualifiers live when toggling Gate 1, Gate 3, and Gate 6 controls', () => {
     render(<App />);
 
-    // Gate 1 starts expanded on lending-memo
+    // Passing gates start collapsed on lending-memo; expand to inspect Gate 1
+    fireEvent.click(screen.getByTestId('passing-gates-toggle'));
+    fireEvent.click(screen.getByTestId('gate-pill-G1_TARGET_OUTCOME'));
+
     const ownerToggle = screen.getByLabelText(/Named Executive Owner/i);
     fireEvent.click(ownerToggle);
 
@@ -143,9 +152,12 @@ describe('Deployment Readiness Gate Audit UI', () => {
     );
 
     // Switch to compliance-triage and exceed break-even FP rate ceiling (0.48%)
-    fireEvent.click(screen.getByRole('button', { name: /Compliance & Billing Anomaly Triage/i }));
+    fireEvent.change(screen.getByTestId('case-study-select'), {
+      target: { value: 'compliance-triage' },
+    });
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
 
+    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
     const fpInput = screen.getByLabelText('Observed False-Positive Rate (p_FP) value');
     fireEvent.change(fpInput, { target: { value: '1.2' } });
 
@@ -160,6 +172,7 @@ describe('Deployment Readiness Gate Audit UI', () => {
   it('updates Triad structural trap diagnosis and toggles empirical benchmark tooltips', () => {
     render(<App />);
 
+    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
     expect(screen.getByTestId('triad-trap-badge')).toHaveTextContent('BRIDGED_DEPLOYMENT');
 
     const orgSlider = screen.getByLabelText('Organizational Readiness (0–6)');

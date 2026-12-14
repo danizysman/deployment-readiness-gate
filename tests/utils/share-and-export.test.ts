@@ -181,6 +181,8 @@ describe('exportBrief: sanitized Markdown capital-gate memo & Kortex remediation
     expect(md).toContain('Year-1 TCO at 3 Teams (Shared SKILL.md / MCP Foundation):');
     expect(md).toContain('$107,000');
     expect(md).toContain('Break-Even at Team 2');
+    expect(md).toContain('## Recommended Remediation Plan');
+    expect(md).toContain('Weekly Traffic Surge Capacity (ρ < 0.80)');
     expect(md).toContain('kortexintelligence.com');
   });
 
@@ -210,6 +212,9 @@ describe('exportBrief: sanitized Markdown capital-gate memo & Kortex remediation
     expect(md).toContain('[DISQUALIFIED] G2_WORKFLOW_DEPENDENCIES');
     expect(md).toContain('[WARN] G3_DATA_GOVERNANCE');
     expect(md).toContain('[WARN] G5_RESOURCE_TCO');
+    expect(md).toContain('## Recommended Remediation Plan');
+    expect(md).toContain('Reviewer Count (c): 4 → 7');
+    expect(md).toContain('Projected Outcome After Applying Plan:');
   });
 
   it('reports asymmetric break-even precision and multi-team TCO on compliance-triage', () => {

@@ -26,6 +26,42 @@ const CHART_TABS: readonly ChartTabConfig[] = [
 interface DiagnosticChartStageProps {
   input: WorkflowInput;
   report: ReadinessReport;
+  resetEpoch?: number;
+}
+
+/**
+ * Selects the proof chart tab matching the #1 bottleneck gate or READY state:
+ * G1/G2/G3 -> Cycle Waterfall, G5/G6 -> TCO Scaling, G4 or READY -> Triad Matrix.
+ */
+export function getRecommendedChartTab(report: ReadinessReport): ChartTabId {
+  if (report.overallVerdict === 'APPROVED_FOR_CAPITAL') {
+    return 'triad';
+  }
+
+  const bottleneckGateId: GateId | null =
+    report.firstFailedGate ??
+    report.gates.find((gate) => gate.status === 'WARN')?.id ??
+    null;
+
+  if (bottleneckGateId === null) {
+    return 'triad';
+  }
+
+  switch (bottleneckGateId) {
+    case 'G1_TARGET_OUTCOME':
+    case 'G2_WORKFLOW_DEPENDENCIES':
+    case 'G3_DATA_GOVERNANCE':
+      return 'waterfall';
+    case 'G5_RESOURCE_TCO':
+    case 'G6_INVESTMENT_EXIT':
+      return 'tco';
+    case 'G4_VALUE_CAPTURE':
+      return 'triad';
+    default: {
+      const exhaustive: never = bottleneckGateId;
+      return exhaustive;
+    }
+  }
 }
 
 function formatUtilization(rho: number): string {
@@ -179,8 +215,19 @@ const TAKEAWAY_TONE_CLASS: Record<ReadinessReport['overallVerdict'], string> = {
 export function DiagnosticChartStage({
   input,
   report,
+  resetEpoch = 0,
 }: DiagnosticChartStageProps) {
-  const [activeTab, setActiveTab] = useState<ChartTabId>('waterfall');
+  const recommendedTab = getRecommendedChartTab(report);
+  const resetKey = `${input.presetId}-${resetEpoch}`;
+  const [manualTab, setManualTab] = useState<ChartTabId | null>(null);
+  const [prevResetKey, setPrevResetKey] = useState<string>(resetKey);
+
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setManualTab(null);
+  }
+
+  const activeTab = manualTab ?? recommendedTab;
   const takeaway = buildDiagnosticTakeaway(input, report);
 
   function renderActiveChart() {
@@ -216,21 +263,25 @@ export function DiagnosticChartStage({
 
   return (
     <section
-      aria-label="Visual Diagnostic Stage"
+      aria-label="Step 3: See Why It Happens"
       data-testid="diagnostic-chart-stage"
+      data-recommended-tab={recommendedTab}
       className="bg-surface border border-border rounded-xl p-4 sm:p-5 space-y-4"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-            Visual Diagnostics
-          </div>
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 space-y-1">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
+            STEP 3 OF 4 · SEE WHY IT HAPPENS
+          </p>
+          <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink">
+            Let’s look under the hood at the specific curve driving that bottleneck:
+          </h2>
         </div>
 
         <div
           role="tablist"
           aria-label="Diagnostic chart views"
-          className="grid grid-cols-3 sm:inline-flex rounded-lg border border-border bg-canvas p-1 gap-1"
+          className="grid grid-cols-3 sm:inline-flex rounded-lg border border-border bg-canvas p-1 gap-1 shrink-0"
         >
           {CHART_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -243,8 +294,8 @@ export function DiagnosticChartStage({
                 data-testid={`chart-tab-${tab.id}`}
                 aria-selected={isActive}
                 aria-controls={`chart-panel-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                className={`min-h-10 sm:min-h-9 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta truncate ${
+                onClick={() => setManualTab(tab.id)}
+                className={`min-h-11 sm:min-h-9 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta truncate ${
                   isActive
                     ? 'bg-terracotta-hover text-surface shadow-xs font-semibold'
                     : 'text-ink-muted hover:text-ink'

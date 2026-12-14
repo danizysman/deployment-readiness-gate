@@ -7,6 +7,7 @@ interface TriadInputsProps {
   triadTrap: StructuralTrap;
   triadDiagnosis: string;
   onChange: (patch: Partial<WorkflowInput>) => void;
+  embedded?: boolean;
 }
 
 const TRAP_BADGE_CLASS: Record<StructuralTrap, string> = {
@@ -56,11 +57,16 @@ export function TriadInputs({
   triadTrap,
   triadDiagnosis,
   onChange,
+  embedded = false,
 }: TriadInputsProps) {
   return (
     <section
       aria-label="Tech Governance Organization Triad"
-      className="no-print rounded-xl border border-border bg-surface p-4 space-y-4"
+      className={
+        embedded
+          ? 'no-print space-y-3 pt-3 border-t border-border'
+          : 'no-print rounded-xl border border-border bg-surface p-4 space-y-4'
+      }
     >
       <div className="flex flex-col gap-2">
         <div className="min-w-0 space-y-0.5">

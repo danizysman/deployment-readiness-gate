@@ -4,6 +4,7 @@ import { DiagnosticChartStage } from './components/charts/DiagnosticChartStage.t
 import { ExportToolbar } from './components/ExportToolbar.tsx';
 import { GateAccordion } from './components/GateAccordion.tsx';
 import { PresetBar } from './components/PresetBar.tsx';
+import { RemediationCard } from './components/RemediationCard.tsx';
 import { SensitivityControls } from './components/SensitivityControls.tsx';
 import { StoryHeader } from './components/StoryHeader.tsx';
 import { TriadInputs } from './components/TriadInputs.tsx';
@@ -34,6 +35,7 @@ export function App() {
     ),
   );
   const [resetEpoch, setResetEpoch] = useState(0);
+  const [previousInputSnapshot, setPreviousInputSnapshot] = useState<WorkflowInput | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(getInitialDrawerOpen);
   const hasUserModifiedRef = useRef(false);
   const hashSyncTimerRef = useRef<number | null>(null);
@@ -81,6 +83,7 @@ export function App() {
       const parsed = parseWorkflowFromHash(window.location.hash);
       if (parsed) {
         setInput(parsed);
+        setPreviousInputSnapshot(null);
         setResetEpoch((epoch) => epoch + 1);
       }
     }
@@ -111,18 +114,35 @@ export function App() {
   function handleSelectPreset(presetId: string) {
     hasUserModifiedRef.current = true;
     setInput(clonePresetInput(presetId));
+    setPreviousInputSnapshot(null);
     setResetEpoch((epoch) => epoch + 1);
   }
 
   function handleResetPreset() {
     hasUserModifiedRef.current = true;
     setInput(clonePresetInput(input.presetId));
+    setPreviousInputSnapshot(null);
     setResetEpoch((epoch) => epoch + 1);
   }
 
   function handleUpdateInput(patch: Partial<WorkflowInput>) {
     hasUserModifiedRef.current = true;
     setInput((prev) => ({ ...prev, ...patch }));
+  }
+
+  function handleApplyFix(patch: Partial<WorkflowInput>) {
+    hasUserModifiedRef.current = true;
+    setPreviousInputSnapshot(input);
+    setInput((prev) => ({ ...prev, ...patch }));
+  }
+
+  function handleUndoFix() {
+    if (!previousInputSnapshot) {
+      return;
+    }
+    hasUserModifiedRef.current = true;
+    setInput(previousInputSnapshot);
+    setPreviousInputSnapshot(null);
   }
 
   return (
@@ -143,6 +163,7 @@ export function App() {
           onSelectPreset={handleSelectPreset}
           onTitleChange={(title) => handleUpdateInput({ title })}
           onResetPreset={handleResetPreset}
+          onOpenControls={() => setIsDrawerOpen(true)}
         />
 
         <div className="lg:flex lg:items-start lg:gap-6">
@@ -180,14 +201,15 @@ export function App() {
                   input={input}
                   report={report}
                   onChange={handleUpdateInput}
-                />
-
-                <TriadInputs
-                  input={input}
-                  triadTrap={report.triadTrap}
-                  triadDiagnosis={report.triadDiagnosis}
-                  onChange={handleUpdateInput}
-                />
+                >
+                  <TriadInputs
+                    input={input}
+                    triadTrap={report.triadTrap}
+                    triadDiagnosis={report.triadDiagnosis}
+                    onChange={handleUpdateInput}
+                    embedded
+                  />
+                </SensitivityControls>
               </div>
             </>
           ) : null}
@@ -202,7 +224,19 @@ export function App() {
               onChange={handleUpdateInput}
             />
 
-            <DiagnosticChartStage input={input} report={report} />
+            <DiagnosticChartStage
+              input={input}
+              report={report}
+              resetEpoch={resetEpoch}
+            />
+
+            <RemediationCard
+              input={input}
+              report={report}
+              canUndo={previousInputSnapshot !== null}
+              onApplyFix={handleApplyFix}
+              onUndoFix={handleUndoFix}
+            />
 
             <ExportToolbar input={input} report={report} />
           </div>

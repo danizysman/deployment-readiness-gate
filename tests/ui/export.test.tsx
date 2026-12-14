@@ -115,7 +115,9 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
 
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
+    fireEvent.change(screen.getByTestId('case-study-select'), {
+      target: { value: 'resume-trap' },
+    });
 
     // 1. Copy Shareable Audit Link + "Copied!" feedback
     const copyLinkBtn = screen.getByTestId('copy-share-link-btn');
@@ -212,7 +214,11 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     expect(bridgedCycle).toHaveTextContent('∞');
     expect(bridgedCycle).not.toHaveTextContent('Infinity');
 
-    fireEvent.click(screen.getByTestId('gate-pill-G2_WORKFLOW_DEPENDENCIES'));
+    // Expanding Gate 2 detail panel shows infinity symbol when reviewer count hits 0
+    expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
+      'data-gate-id',
+      'G2_WORKFLOW_DEPENDENCIES',
+    );
     const gate2Panel = screen.getByTestId('gate-detail-panel');
     expect(gate2Panel).toHaveTextContent('rho = ∞');
     expect(gate2Panel).not.toContainHTML('Infinity');
@@ -242,16 +248,19 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     fireEvent.blur(reviewerInput);
     expect(reviewerInput).toHaveValue(5);
 
-    // 2. Rounding sync: uncheck demand plan and type 24.6 -> rounds to 25 (0.25) so Gate 4 stays PASS
+    // 2. Rounding sync: open assumptions, uncheck demand plan, and type 24.6 -> rounds to 25 (0.25) so Gate 4 stays PASS
+    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
     const demandCheckbox = screen.getByLabelText(/Demand-Absorption Plan Committed/i);
     fireEvent.click(demandCheckbox);
     const realizationInput = screen.getByLabelText('Capacity Realization Rate (α_real) value');
     fireEvent.change(realizationInput, { target: { value: '24.6' } });
     fireEvent.blur(realizationInput);
     expect(realizationInput).toHaveValue(25);
+    fireEvent.click(screen.getByTestId('passing-gates-toggle'));
     expect(screen.getByTestId('gate-status-G4_VALUE_CAPTURE')).toHaveTextContent('PASS');
 
     // 3. Bidi/control stripping in GateAccordion headline
+    fireEvent.click(screen.getByTestId('gate-pill-G1_TARGET_OUTCOME'));
     const ownerInput = screen.getByLabelText('Executive Owner Role');
     fireEvent.change(ownerInput, { target: { value: 'VP\u202eOps\u0007' } });
     const g1 = screen.getByTestId('gate-item-G1_TARGET_OUTCOME');

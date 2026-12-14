@@ -2,21 +2,25 @@ import { ArrowRight } from 'lucide-react';
 
 const MICRO_GUIDE_STEPS = [
   {
-    step: '01 / Pick a Baseline',
-    description: 'Start with a pre-seeded industry case or rename your own workflow.',
+    step: '01 / Set Your Workload',
+    description: 'Pick a baseline story, then adjust weekly volume and reviewer count.',
   },
   {
-    step: '02 / Check the Verdict',
-    description: 'Read the sticky readiness badge, gate count, and bridged cycle time.',
+    step: '02 / Spot the Bottleneck',
+    description: 'See which readiness gate breaks or warns first when traffic arrives.',
   },
   {
-    step: '03 / Inspect What Breaks',
-    description: 'Tune capacity, provenance, and error tolerances to clear bottlenecks.',
+    step: '03 / See Why It Happens',
+    description: 'Inspect the queuing, TCO, or triad curve driving the bottleneck.',
+  },
+  {
+    step: '04 / Fix It Live',
+    description: 'Test concrete operational changes and watch blocked gates turn ready.',
   },
 ] as const;
 
 /**
- * Top-level editorial hero framing the prototype-to-production gap and pre-seeded baselines.
+ * Top-level editorial hero framing the 4-step interactive production troubleshooting walkthrough.
  */
 export function StoryHeader() {
   return (
@@ -27,17 +31,19 @@ export function StoryHeader() {
     >
       <div className="space-y-3">
         <p className="font-mono text-xs font-semibold uppercase tracking-widest text-terracotta">
-          PRE-BUILD PRODUCTION DIAGNOSTIC
+          INTERACTIVE TROUBLESHOOTING WALKTHROUGH
         </p>
         <h1 className="font-serif text-3xl sm:text-4xl lg:text-[40px] leading-tight tracking-tight text-ink">
-          Will Your AI System Survive Production?
+          Let’s Stress-Test Your AI System Before Launch Day
         </h1>
-        <p className="max-w-3xl text-sm sm:text-base leading-relaxed text-ink-muted">
-          Most AI prototypes look fast in isolation—then stall in production when accelerated
-          drafting swamps human reviewers, monolithic batches delay feedback, or error penalties
-          outweigh labor savings. Each of the four presets below is seeded with realistic
-          operational benchmarks (arrival rates, queuing variance, verification overhead, and error
-          costs) so you do not have to guess queuing or variance parameters from scratch.
+        <p className="max-w-[65ch] text-sm sm:text-base leading-relaxed text-ink-muted">
+          Imagine your AI workflow just aced its internal demo—and now real users are about to hit
+          it next Monday. Let’s walk through what actually happens when real weekly volume meets
+          your human review team. We have pre-loaded a realistic baseline so you don’t have to
+          guess queuing math from scratch.{' '}
+          <strong className="font-semibold text-ink">Follow the four steps below:</strong> set
+          your workload, see where the pipeline bottlenecks first, inspect the proof, and test a
+          concrete fix.
         </p>
       </div>
 
@@ -45,11 +51,11 @@ export function StoryHeader() {
         data-testid="story-micro-guide"
         className="bg-surface border border-border rounded-xl p-3.5 sm:p-4"
       >
-        <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+        <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
           {MICRO_GUIDE_STEPS.map((item, idx) => (
             <li
               key={item.step}
-              className="min-w-0 flex items-start justify-between gap-2 md:border-r md:last:border-r-0 md:border-border md:pr-4 md:last:pr-0"
+              className="min-w-0 flex items-start justify-between gap-2 lg:border-r lg:last:border-r-0 lg:border-border lg:pr-4 lg:last:pr-0"
             >
               <div className="min-w-0 space-y-1">
                 <span className="block font-mono text-xs font-semibold text-terracotta-hover">
@@ -61,7 +67,7 @@ export function StoryHeader() {
               </div>
               {idx < MICRO_GUIDE_STEPS.length - 1 ? (
                 <ArrowRight
-                  className="hidden md:block mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta/70"
+                  className="hidden lg:block mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta/70"
                   aria-hidden="true"
                 />
               ) : null}
