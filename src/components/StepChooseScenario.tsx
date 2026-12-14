@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { WORKFLOW_PRESETS } from '../data/presets.ts';
+import { trackEvent } from '../lib/analytics.ts';
 
 interface StepChooseScenarioProps {
   activePresetId: string;
@@ -49,7 +50,10 @@ export function StepChooseScenario({
               type="button"
               data-testid={`scenario-card-${preset.id}`}
               aria-pressed={isSelected}
-              onClick={() => onSelectScenario(preset.id)}
+              onClick={() => {
+                trackEvent('preset_selected', { preset_id: preset.id });
+                onSelectScenario(preset.id);
+              }}
               className={`group flex flex-col justify-between gap-4 rounded-xl border p-5 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
                 isSelected
                   ? 'border-terracotta-hover bg-surface ring-2 ring-terracotta/30 shadow-xs'

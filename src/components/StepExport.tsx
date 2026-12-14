@@ -1,5 +1,6 @@
 import { Check, Copy, Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { trackEvent } from '../lib/analytics.ts';
 import type { ReadinessReport, WorkflowInput } from '../types/readiness.ts';
 import { copyToClipboard } from '../utils/clipboard.ts';
 import { generateExecutiveBriefMarkdown } from '../utils/exportBrief.ts';
@@ -48,6 +49,11 @@ export function StepExport({ input, report }: StepExportProps) {
     const didCopy = await copyToClipboard(markdown);
     if (didCopy) {
       markCopied('markdown');
+      trackEvent('generate_lead', {
+        source: 'deployment-readiness-gate',
+        export_format: 'markdown',
+        preset_id: input.presetId,
+      });
     }
   }
 
@@ -59,6 +65,11 @@ export function StepExport({ input, report }: StepExportProps) {
       const didCopy = await copyToClipboard(shareUrl);
       if (didCopy) {
         markCopied('link');
+        trackEvent('generate_lead', {
+          source: 'deployment-readiness-gate',
+          export_format: 'share_url',
+          preset_id: input.presetId,
+        });
       }
     } catch {
       // Ignore transient invalid state during copy attempt.

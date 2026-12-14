@@ -1,5 +1,6 @@
 import { ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { safeClampInt, safeNonNeg } from '../engine/math.ts';
+import { trackEvent } from '../lib/analytics.ts';
 import type { ReadinessReport, WorkflowInput } from '../types/readiness.ts';
 import { SliderControl } from './SliderControl.tsx';
 
@@ -98,7 +99,13 @@ export function StepWorkload({
           <button
             type="button"
             data-testid="run-diagnosis-btn"
-            onClick={onNextStep}
+            onClick={() => {
+              trackEvent('diagnosis_viewed', {
+                preset_id: input.presetId,
+                passing_gates: report.passedGateCount,
+              });
+              onNextStep();
+            }}
             className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-terracotta-hover px-5 py-2.5 text-xs sm:text-sm font-semibold text-surface hover:bg-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer"
           >
             <span>Run Production Diagnosis</span>

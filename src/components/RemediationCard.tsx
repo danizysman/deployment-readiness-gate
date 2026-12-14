@@ -1,5 +1,6 @@
 import { CheckCircle2, Sparkles, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { trackEvent } from '../lib/analytics.ts';
 import type { GateStatus, ReadinessReport, WorkflowInput } from '../types/readiness.ts';
 import { buildRemediationPlan } from '../utils/remediationPlan.ts';
 import { VERDICT_META, VerdictBadge } from './VerdictBadge.tsx';
@@ -149,7 +150,13 @@ export function RemediationCard({
             <button
               type="button"
               data-testid="test-fix-live-btn"
-              onClick={() => onApplyFix(plan.combinedPatch)}
+              onClick={() => {
+                trackEvent('remediation_applied', {
+                  preset_id: input.presetId,
+                  gate_id: plan.steps[0].gateId,
+                });
+                onApplyFix(plan.combinedPatch);
+              }}
               className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-terracotta-hover px-4 py-2.5 text-xs sm:text-sm font-semibold text-surface hover:bg-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer"
             >
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
