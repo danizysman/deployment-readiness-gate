@@ -13,6 +13,10 @@ describe('Deployment Readiness Gate Audit UI', () => {
 
     const header = screen.getByTestId('verdict-header');
     expect(header).toHaveClass('sticky', 'top-0', 'h-14');
+    const brandImg = header.querySelector('img[src="/logo.svg"]');
+    expect(brandImg).toBeInTheDocument();
+    expect(brandImg).toHaveClass('h-7', 'w-7');
+    expect(header).toHaveTextContent('Kortex Intelligence');
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
     expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
     expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('4.1h');

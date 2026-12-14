@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Copy,
   Gauge,
-  ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -114,12 +113,14 @@ export function VerdictHeader({
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2 shrink-0">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-terracotta-hover text-surface shrink-0"
+            <img
+              src="/logo.svg"
+              alt=""
+              width={28}
+              height={28}
               aria-hidden="true"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </span>
+              className="h-7 w-7 shrink-0"
+            />
             <span className="hidden md:inline font-serif text-sm tracking-tight text-ink whitespace-nowrap">
               Kortex Intelligence
             </span>
