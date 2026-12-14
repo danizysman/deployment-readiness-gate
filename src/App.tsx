@@ -1,42 +1,48 @@
-import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DiagnosticChartStage } from './components/charts/DiagnosticChartStage.tsx';
-import { ExportToolbar } from './components/ExportToolbar.tsx';
-import { GateAccordion } from './components/GateAccordion.tsx';
-import { PresetBar } from './components/PresetBar.tsx';
-import { RemediationCard } from './components/RemediationCard.tsx';
-import { SensitivityControls } from './components/SensitivityControls.tsx';
-import { StoryHeader } from './components/StoryHeader.tsx';
-import { TriadInputs } from './components/TriadInputs.tsx';
+import { AssumptionsModal } from './components/AssumptionsModal.tsx';
+import { ProofChartModal } from './components/ProofChartModal.tsx';
+import { StepChooseScenario } from './components/StepChooseScenario.tsx';
+import { StepDiagnosis } from './components/StepDiagnosis.tsx';
+import { StepExport } from './components/StepExport.tsx';
+import { StepRemediation } from './components/StepRemediation.tsx';
+import { StepWorkload } from './components/StepWorkload.tsx';
 import { VerdictHeader } from './components/VerdictHeader.tsx';
+import { WizardStepper, type WizardStepId } from './components/WizardStepper.tsx';
+import { INITIAL_WIZARD_PRESET_ID } from './data/presets.ts';
 import { evaluateReadiness } from './engine/index.ts';
 import type { WorkflowInput } from './types/readiness.ts';
 import {
   buildShareUrl,
   clonePresetInput,
-  hydrateWorkflowFromHash,
   parseWorkflowFromHash,
 } from './utils/shareUrl.ts';
 
 const HASH_SYNC_DEBOUNCE_MS = 200;
-const DESKTOP_DRAWER_BREAKPOINT = 1024;
 
-function getInitialDrawerOpen(): boolean {
+function hasValidShareHash(): boolean {
   if (typeof window === 'undefined') {
-    return true;
+    return false;
   }
-  return window.innerWidth >= DESKTOP_DRAWER_BREAKPOINT;
+  return parseWorkflowFromHash(window.location.hash) !== null;
 }
 
 export function App() {
-  const [input, setInput] = useState<WorkflowInput>(() =>
-    hydrateWorkflowFromHash(
-      typeof window !== 'undefined' ? window.location.hash : '',
-    ),
+  const [input, setInput] = useState<WorkflowInput>(() => {
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    return parseWorkflowFromHash(hash) ?? clonePresetInput(INITIAL_WIZARD_PRESET_ID);
+  });
+  const [activeStep, setActiveStep] = useState<WizardStepId>(() =>
+    hasValidShareHash() ? 3 : 1,
+  );
+  const [maxVisitedStep, setMaxVisitedStep] = useState<WizardStepId>(() =>
+    hasValidShareHash() ? 3 : 1,
   );
   const [resetEpoch, setResetEpoch] = useState(0);
-  const [previousInputSnapshot, setPreviousInputSnapshot] = useState<WorkflowInput | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(getInitialDrawerOpen);
+  const [previousInputSnapshot, setPreviousInputSnapshot] =
+    useState<WorkflowInput | null>(null);
+  const [isAssumptionsOpen, setIsAssumptionsOpen] = useState(false);
+  const [isProofChartOpen, setIsProofChartOpen] = useState(false);
+
   const hasUserModifiedRef = useRef(false);
   const hashSyncTimerRef = useRef<number | null>(null);
 
@@ -85,6 +91,10 @@ export function App() {
         setInput(parsed);
         setPreviousInputSnapshot(null);
         setResetEpoch((epoch) => epoch + 1);
+        setIsAssumptionsOpen(false);
+        setIsProofChartOpen(false);
+        setActiveStep(3);
+        setMaxVisitedStep(3);
       }
     }
 
@@ -94,35 +104,44 @@ export function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!isDrawerOpen || typeof window === 'undefined') {
-      return;
-    }
+  function navigateToStep(step: WizardStepId) {
+    setActiveStep(step);
+    setMaxVisitedStep((prev) => (step > prev ? step : prev));
+  }
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && window.innerWidth < DESKTOP_DRAWER_BREAKPOINT) {
-        setIsDrawerOpen(false);
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isDrawerOpen]);
-
-  function handleSelectPreset(presetId: string) {
+  function handleSelectScenario(presetId: string) {
     hasUserModifiedRef.current = true;
     setInput(clonePresetInput(presetId));
     setPreviousInputSnapshot(null);
     setResetEpoch((epoch) => epoch + 1);
+    setActiveStep(2);
+    setMaxVisitedStep(2);
   }
 
-  function handleResetPreset() {
-    hasUserModifiedRef.current = true;
-    setInput(clonePresetInput(input.presetId));
+  function handleStartOver() {
+    if (hashSyncTimerRef.current !== null) {
+      window.clearTimeout(hashSyncTimerRef.current);
+      hashSyncTimerRef.current = null;
+    }
+    hasUserModifiedRef.current = false;
+    setInput(clonePresetInput(INITIAL_WIZARD_PRESET_ID));
     setPreviousInputSnapshot(null);
     setResetEpoch((epoch) => epoch + 1);
+    setIsAssumptionsOpen(false);
+    setIsProofChartOpen(false);
+    setActiveStep(1);
+    setMaxVisitedStep(1);
+    if (typeof window !== 'undefined' && window.location.hash) {
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}`,
+        );
+      } catch {
+        // Ignore restricted history environments.
+      }
+    }
   }
 
   function handleUpdateInput(patch: Partial<WorkflowInput>) {
@@ -147,101 +166,71 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink overflow-x-hidden">
-      <VerdictHeader
-        input={input}
-        report={report}
-        isDrawerOpen={isDrawerOpen}
-        onToggleDrawer={() => setIsDrawerOpen((prev) => !prev)}
-      />
+      <VerdictHeader input={input} onStartOver={handleStartOver} />
 
-      <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-7 space-y-6">
-        <StoryHeader />
-
-        <PresetBar
-          activePresetId={input.presetId}
-          workflowTitle={input.title}
-          onSelectPreset={handleSelectPreset}
-          onTitleChange={(title) => handleUpdateInput({ title })}
-          onResetPreset={handleResetPreset}
-          onOpenControls={() => setIsDrawerOpen(true)}
+      <main className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-7 space-y-5">
+        <WizardStepper
+          activeStep={activeStep}
+          maxVisitedStep={maxVisitedStep}
+          onSelectStep={(step) => setActiveStep(step)}
         />
 
-        <div className="lg:flex lg:items-start lg:gap-6">
-          {isDrawerOpen ? (
-            <>
-              <div
-                aria-hidden="true"
-                data-testid="config-drawer-backdrop"
-                onClick={() => setIsDrawerOpen(false)}
-                className="no-print fixed inset-0 z-40 bg-ink/40 backdrop-blur-[1px] lg:hidden"
-              />
-              <div
-                id="configuration-drawer"
-                aria-label="Workflow Configuration Drawer"
-                data-testid="config-drawer"
-                className="no-print fixed inset-y-0 left-0 z-50 w-full max-w-[380px] overflow-y-auto overflow-x-hidden border-r border-border bg-canvas p-3 shadow-xl lg:static lg:z-auto lg:w-[380px] lg:max-w-none lg:shrink-0 lg:overflow-visible lg:border-r-0 lg:bg-transparent lg:p-0 lg:shadow-none space-y-5"
-              >
-                <div className="flex items-center justify-between gap-2 pb-1 lg:hidden">
-                  <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Configuration
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="drawer-close-btn"
-                    aria-label="Close configuration drawer"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-terracotta-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+        {activeStep === 1 ? (
+          <StepChooseScenario
+            activePresetId={input.presetId}
+            onSelectScenario={handleSelectScenario}
+          />
+        ) : null}
 
-                <SensitivityControls
-                  key={`${input.presetId}-${resetEpoch}`}
-                  input={input}
-                  report={report}
-                  onChange={handleUpdateInput}
-                >
-                  <TriadInputs
-                    input={input}
-                    triadTrap={report.triadTrap}
-                    triadDiagnosis={report.triadDiagnosis}
-                    onChange={handleUpdateInput}
-                    embedded
-                  />
-                </SensitivityControls>
-              </div>
-            </>
-          ) : null}
+        {activeStep === 2 ? (
+          <StepWorkload
+            input={input}
+            report={report}
+            onChange={handleUpdateInput}
+            onOpenAssumptions={() => setIsAssumptionsOpen(true)}
+            onNextStep={() => navigateToStep(3)}
+          />
+        ) : null}
 
-          <div className="min-w-0 flex-1 space-y-5">
-            <GateAccordion
-              key={`${input.presetId}-${resetEpoch}`}
-              gates={report.gates}
-              firstFailedGate={report.firstFailedGate}
-              input={input}
-              report={report}
-              onChange={handleUpdateInput}
-            />
+        {activeStep === 3 ? (
+          <StepDiagnosis
+            input={input}
+            report={report}
+            onInspectProofChart={() => setIsProofChartOpen(true)}
+            onNextStep={() => navigateToStep(4)}
+          />
+        ) : null}
 
-            <DiagnosticChartStage
-              input={input}
-              report={report}
-              resetEpoch={resetEpoch}
-            />
+        {activeStep === 4 ? (
+          <StepRemediation
+            input={input}
+            report={report}
+            canUndo={previousInputSnapshot !== null}
+            onApplyFix={handleApplyFix}
+            onUndoFix={handleUndoFix}
+            onOpenSandbox={() => setIsAssumptionsOpen(true)}
+            onNextStep={() => navigateToStep(5)}
+          />
+        ) : null}
 
-            <RemediationCard
-              input={input}
-              report={report}
-              canUndo={previousInputSnapshot !== null}
-              onApplyFix={handleApplyFix}
-              onUndoFix={handleUndoFix}
-            />
-
-            <ExportToolbar input={input} report={report} />
-          </div>
-        </div>
+        {activeStep === 5 ? <StepExport input={input} report={report} /> : null}
       </main>
+
+      <AssumptionsModal
+        isOpen={isAssumptionsOpen}
+        onClose={() => setIsAssumptionsOpen(false)}
+        input={input}
+        report={report}
+        onChange={handleUpdateInput}
+      />
+
+      <ProofChartModal
+        isOpen={isProofChartOpen}
+        onClose={() => setIsProofChartOpen(false)}
+        input={input}
+        report={report}
+        resetEpoch={resetEpoch}
+      />
     </div>
   );
 }

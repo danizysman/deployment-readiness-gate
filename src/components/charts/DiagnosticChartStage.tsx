@@ -27,6 +27,7 @@ interface DiagnosticChartStageProps {
   input: WorkflowInput;
   report: ReadinessReport;
   resetEpoch?: number;
+  inModal?: boolean;
 }
 
 /**
@@ -74,30 +75,38 @@ function formatHours(hours: number): string {
 
 function formatSignedDollars(dollars: number): string {
   if (!Number.isFinite(dollars)) {
-    return dollars < 0 ? '-$∞' : '$∞';
+    return dollars < 0 ? '-$∞' : '+$∞';
   }
   const rounded = Math.round(dollars);
-  return rounded < 0 ? `-$${Math.abs(rounded)}` : `$${rounded}`;
+  const abs = Math.abs(rounded).toLocaleString('en-US');
+  return rounded < 0 ? `-$${abs}` : `+$${abs}`;
+}
+
+function formatUnsignedDollars(dollars: number): string {
+  if (!Number.isFinite(dollars)) {
+    return '$∞';
+  }
+  return `$${Math.round(safeNonNeg(dollars)).toLocaleString('en-US')}`;
 }
 
 /**
  * Generates a concise 1-line plain-English diagnostic takeaway naming the #1 bottleneck
- * and actual vs. threshold values, or healthy headroom when READY.
+ * and actual vs. threshold values (comma-formatted currency, zero Greek symbols).
  */
 export function buildDiagnosticTakeaway(
   input: WorkflowInput,
   report: ReadinessReport,
 ): string {
-  const rhoLabel = formatUtilization(report.aiBridged.utilization);
+  const utilizationLabel = formatUtilization(report.aiBridged.utilization);
 
   if (report.overallVerdict === 'APPROVED_FOR_CAPITAL') {
-    const netValue = Math.round(safeNonNeg(report.risk.weeklyNetEconomicValue));
+    const netValue = formatSignedDollars(safeNonNeg(report.risk.weeklyNetEconomicValue));
     if (safeClampUnit(input.autoRouteShare) > 0) {
       const fpPct = (safeClampUnit(input.observedFalsePositiveRate) * 100).toFixed(2);
       const ceilingPct = (safeClampUnit(report.risk.maxTolerableFpRate) * 100).toFixed(2);
-      return `Healthy headroom across all 6 gates: bridged utilization ρ=${rhoLabel} (vs. <0.80 cap), FP rate ${fpPct}% (vs. ${ceilingPct}% ceiling), net value +$${netValue}/wk.`;
+      return `Healthy headroom across all 6 gates: bridged utilization is ${utilizationLabel} (vs. <0.80 cap), false-positive rate is ${fpPct}% (vs. ${ceilingPct}% ceiling), and net value is ${netValue}/wk.`;
     }
-    return `Healthy headroom across all 6 gates: bridged utilization ρ=${rhoLabel} (vs. <0.80 cap), cycle time ${formatHours(report.aiBridged.totalCycleHours)}, net value +$${netValue}/wk.`;
+    return `Healthy headroom across all 6 gates: bridged utilization is ${utilizationLabel} (vs. <0.80 cap), cycle time is ${formatHours(report.aiBridged.totalCycleHours)}, and net value is ${netValue}/wk.`;
   }
 
   const bottleneckGate =
@@ -118,34 +127,34 @@ export function buildDiagnosticTakeaway(
         !input.hasExecutiveOwner || input.executiveOwnerRole.trim() === '';
       const vanityMetric = !input.metricIsEnterpriseKpi;
       if (missingOwner && vanityMetric) {
-        return '#1 Bottleneck (G1 Target Outcome): Missing P&L owner (0 vs. 1 required) and local time-saved metric vs. enterprise KPI.';
+        return 'Primary Bottleneck (G1 Target Outcome): Missing executive owner (0 vs. 1 required) and local time-saved metric instead of an enterprise KPI.';
       }
       if (missingOwner) {
-        return '#1 Bottleneck (G1 Target Outcome): Executive P&L owner missing (0 vs. 1 named sponsor required).';
+        return 'Primary Bottleneck (G1 Target Outcome): Executive owner is missing (0 vs. 1 named sponsor required).';
       }
-      return '#1 Bottleneck (G1 Target Outcome): Target metric tracks local time saved vs. required enterprise KPI.';
+      return 'Primary Bottleneck (G1 Target Outcome): Target metric tracks local time saved instead of a required enterprise KPI.';
     }
     case 'G2_WORKFLOW_DEPENDENCIES': {
       if (report.aiBridged.isUnstable) {
         const backlog = safeNonNeg(report.aiBridged.weeklyBacklogDelta).toFixed(1);
-        return `#1 Bottleneck (G2 Review Queue): Bridged utilization is ρ=${rhoLabel} vs. <1.00 stability limit (+${backlog} items/wk backlog).`;
+        return `Primary Bottleneck (G2 Review Queue): Bridged reviewer utilization is ${utilizationLabel} vs. <1.00 stability limit, adding +${backlog} items/wk to backlog.`;
       }
       if (bottleneckGate.status === 'DISQUALIFIED') {
         const bridgedGain = computeCycleGainPct(
           report.baseline.totalCycleHours,
           report.aiBridged.totalCycleHours,
         );
-        return `#1 Bottleneck (G2 Throughput Gain): End-to-end cycle gain is ${bridgedGain.toFixed(1)}% vs. ≥15.0% minimum threshold.`;
+        return `Primary Bottleneck (G2 Throughput Gain): End-to-end cycle gain is ${bridgedGain.toFixed(1)}% vs. 15.0% minimum threshold.`;
       }
       const batchSize = safeClampInt(input.batchSize, 1, 10_000);
       const nearSaturation = report.aiBridged.utilization >= 0.8;
       if (nearSaturation && batchSize > 1) {
-        return `#1 Bottleneck (G2 Queue & Batching): Utilization is ρ=${rhoLabel} (target <0.80) with batch size B=${batchSize} (target B=1).`;
+        return `Primary Bottleneck (G2 Queue & Batching): Reviewer utilization is ${utilizationLabel} (target <0.80) with batch size ${batchSize} (target 1).`;
       }
       if (nearSaturation) {
-        return `#1 Bottleneck (G2 Queue Buffer): Bridged utilization is ρ=${rhoLabel} vs. <0.80 headroom target.`;
+        return `Primary Bottleneck (G2 Queue Buffer): Bridged reviewer utilization is ${utilizationLabel} vs. <0.80 headroom target.`;
       }
-      return `#1 Bottleneck (G2 Batch Handoff): Monolithic batch size is B=${batchSize} vs. B=1 rolling review target (${formatHours(report.aiNaive.totalCycleHours)} AI-Naive vs. ${formatHours(report.aiBridged.totalCycleHours)} bridged).`;
+      return `Primary Bottleneck (G2 Batch Handoff): Monolithic batch size is ${batchSize} vs. 1 rolling unit target (${formatHours(report.aiNaive.totalCycleHours)} batched vs. ${formatHours(report.aiBridged.totalCycleHours)} bridged).`;
     }
     case 'G3_DATA_GOVERNANCE': {
       if (bottleneckGate.status === 'DISQUALIFIED') {
@@ -153,44 +162,44 @@ export function buildDiagnosticTakeaway(
           input.hasLeastPrivilegeAccess,
           input.hasVersionBoundAuditTrail,
         ].filter(Boolean).length;
-        return `#1 Bottleneck (G3 Security & Governance): Core controls at ${coreCount}/2 vs. 2/2 required before production.`;
+        return `Primary Bottleneck (G3 Security & Governance): Core security controls stand at ${coreCount}/2 vs. 2/2 required before production.`;
       }
-      return '#1 Bottleneck (G3 Shadow-AI Controls): Governance controls at 2/3 vs. 3/3 full clearance (shadow-AI telemetry unverified).';
+      return 'Primary Bottleneck (G3 Shadow-AI Controls): Governance controls stand at 2/3 vs. 3/3 full clearance because shadow-AI telemetry is unverified.';
     }
     case 'G4_VALUE_CAPTURE': {
       if (!report.risk.isAutoRouteEconomicallySafe) {
         const fpPct = (safeClampUnit(input.observedFalsePositiveRate) * 100).toFixed(2);
         const ceilingPct = (safeClampUnit(report.risk.maxTolerableFpRate) * 100).toFixed(2);
-        return `#1 Bottleneck (G4 Error Economics): False-positive rate is ${fpPct}% vs. ${ceilingPct}% break-even ceiling.`;
+        return `Primary Bottleneck (G4 Error Economics): False-positive rate is ${fpPct}% vs. ${ceilingPct}% break-even ceiling.`;
       }
       if (report.risk.weeklyNetEconomicValue <= 0) {
-        return `#1 Bottleneck (G4 Value Capture): Weekly net value is ${formatSignedDollars(report.risk.weeklyNetEconomicValue)}/wk vs. >$0/wk break-even threshold.`;
+        return `Primary Bottleneck (G4 Value Capture): Weekly net value is ${formatSignedDollars(report.risk.weeklyNetEconomicValue)}/wk vs. >$0/wk break-even threshold.`;
       }
       const realizationPct = (safeClampUnit(input.capacityRealizationRate) * 100).toFixed(0);
-      return `#1 Bottleneck (G4 Capacity Realization): Effective realization is ${realizationPct}% vs. ≥25% threshold without a demand plan.`;
+      return `Primary Bottleneck (G4 Capacity Realization): Effective realization is ${realizationPct}% vs. 25% minimum threshold without a demand plan.`;
     }
     case 'G5_RESOURCE_TCO': {
       const weeklySmeCost =
         safeNonNeg(input.weeklySmeEvalHours) * safeNonNeg(input.smeHourlyCost);
       if (bottleneckGate.status === 'DISQUALIFIED') {
-        return `#1 Bottleneck (G5 Eval Overhead): Weekly SME eval cost is $${Math.round(weeklySmeCost)}/wk vs. $${Math.round(safeNonNeg(report.risk.weeklyGrossSavings))}/wk gross savings ceiling.`;
+        return `Primary Bottleneck (G5 Eval Overhead): Weekly SME eval cost is ${formatUnsignedDollars(weeklySmeCost)}/wk vs. ${formatUnsignedDollars(report.risk.weeklyGrossSavings)}/wk gross savings ceiling.`;
       }
       const teams = safeClampInt(input.targetTeamCount, 1, 100);
-      return `#1 Bottleneck (G5 Multi-Team TCO): Bespoke builds across ${teams} teams forfeit shared savings (break-even at Team ${report.tcoBreakEvenTeam ?? 2}).`;
+      return `Primary Bottleneck (G5 Multi-Team TCO): Bespoke builds across ${teams} teams forfeit shared savings (break-even at Team ${report.tcoBreakEvenTeam ?? 2}).`;
     }
     case 'G6_INVESTMENT_EXIT': {
       const pilotWeeks = safeClampInt(input.pilotWeeks, 1, 104);
       const transferWeeks = safeClampInt(input.internalOwnershipTransferWeeks, 1, 104);
       if (bottleneckGate.status === 'DISQUALIFIED') {
         if (pilotWeeks > 12) {
-          return `#1 Bottleneck (G6 Pilot Horizon): Pilot duration is ${pilotWeeks}w vs. ≤12w maximum threshold.`;
+          return `Primary Bottleneck (G6 Pilot Horizon): Pilot duration is ${pilotWeeks}w vs. 12w maximum threshold.`;
         }
         if (transferWeeks > 16) {
-          return `#1 Bottleneck (G6 Ownership Transfer): Transfer horizon is ${transferWeeks}w vs. ≤16w hard limit.`;
+          return `Primary Bottleneck (G6 Ownership Transfer): Transfer horizon is ${transferWeeks}w vs. 16w hard limit.`;
         }
-        return '#1 Bottleneck (G6 Exit Governance): Quantitative kill criteria missing (0 vs. 1 required).';
+        return 'Primary Bottleneck (G6 Exit Governance): Quantitative kill criteria are missing (0 vs. 1 required).';
       }
-      return `#1 Bottleneck (G6 Ownership Transfer): Transfer horizon is ${transferWeeks}w vs. ≤8w target.`;
+      return `Primary Bottleneck (G6 Ownership Transfer): Transfer horizon is ${transferWeeks}w vs. 8w target.`;
     }
     default: {
       const exhaustive: never = gateId;
@@ -216,6 +225,7 @@ export function DiagnosticChartStage({
   input,
   report,
   resetEpoch = 0,
+  inModal = false,
 }: DiagnosticChartStageProps) {
   const recommendedTab = getRecommendedChartTab(report);
   const resetKey = `${input.presetId}-${resetEpoch}`;
@@ -263,20 +273,30 @@ export function DiagnosticChartStage({
 
   return (
     <section
-      aria-label="Step 3: See Why It Happens"
+      aria-label="Diagnostic Proof Chart"
       data-testid="diagnostic-chart-stage"
       data-recommended-tab={recommendedTab}
-      className="bg-surface border border-border rounded-xl p-4 sm:p-5 space-y-4"
+      className={
+        inModal
+          ? 'space-y-4'
+          : 'bg-surface border border-border rounded-xl p-4 sm:p-5 space-y-4'
+      }
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0 space-y-1">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
-            STEP 3 OF 4 · SEE WHY IT HAPPENS
+        {!inModal ? (
+          <div className="min-w-0 space-y-1">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
+              STEP 3 OF 5 · PROOF CHART
+            </p>
+            <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink">
+              Let’s look under the hood at the specific curve driving that bottleneck:
+            </h2>
+          </div>
+        ) : (
+          <p className="text-xs text-ink-muted">
+            Auto-matched to your primary bottleneck. Switch tabs to inspect all three curves.
           </p>
-          <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink">
-            Let’s look under the hood at the specific curve driving that bottleneck:
-          </h2>
-        </div>
+        )}
 
         <div
           role="tablist"

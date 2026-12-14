@@ -149,7 +149,7 @@ export function TriadMatrixCard({
           viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           className="w-full h-auto block max-w-sm mx-auto"
           role="img"
-          aria-label={`Tech ${scoresById.tech} of 6, Governance ${scoresById.gov} of 6, Organization ${scoresById.org} of 6 — ${triadTrap}`}
+          aria-label={`Tech ${scoresById.tech} of 6, Governance ${scoresById.gov} of 6, Organization ${scoresById.org} of 6: ${triadTrap}`}
         >
           {[2, 4, 6].map((level) => (
             <polygon

@@ -274,8 +274,13 @@ describe('SVG Visualization Components', () => {
     }
   });
 
-  it('wires all three charts live inside App across tab switches, preset switches, and slider edits', () => {
+  it('wires all three charts live inside App via ProofChartModal and AssumptionsModal across tab switches, preset switches, and slider edits', () => {
     render(<App />);
+
+    // Step 1 -> select lending-memo (READY) -> advances to Step 2 -> Step 3 Diagnosis
+    fireEvent.click(screen.getByTestId('scenario-card-lending-memo'));
+    fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
+    fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
 
     const waterfallTab = screen.getByTestId('chart-tab-waterfall');
     const tcoTab = screen.getByTestId('chart-tab-tco');
@@ -287,38 +292,57 @@ describe('SVG Visualization Components', () => {
     expect(screen.queryByTestId('cycle-waterfall-chart')).not.toBeInTheDocument();
     assertFiniteSvgGeometry(screen.getByTestId('triad-matrix-card'));
 
-    // Switching to resume-trap (G2 bottleneck) auto-selects Cycle Waterfall
-    const caseStudySelect = screen.getByTestId('case-study-select');
-    fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
-    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
+    // Navigate back to Step 1 -> switch to resume-trap (G2 bottleneck) -> Step 3 -> ProofChartModal
+    fireEvent.click(screen.getByTestId('proof-chart-modal-close-btn'));
+    fireEvent.click(screen.getByTestId('wizard-step-1'));
+    fireEvent.click(screen.getByTestId('scenario-card-resume-trap'));
+    fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
+    fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
+
+    expect(screen.getByTestId('chart-tab-waterfall')).toHaveAttribute('aria-selected', 'true');
     assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
     expect(screen.getByTestId('waterfall-unstable-badges')).toHaveTextContent(
       'UNBOUNDED QUEUE (ρ ≥ 1.0)',
     );
 
-    fireEvent.click(triadTab);
-    expect(triadTab).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('chart-tab-triad'));
+    expect(screen.getByTestId('chart-tab-triad')).toHaveAttribute('aria-selected', 'true');
     const triadCard = screen.getByTestId('triad-matrix-card');
     assertFiniteSvgGeometry(triadCard);
     expect(screen.getByTestId('triad-matrix-trap-badge')).toHaveTextContent(
       'MANUAL_HANDOFF_BOTTLENECK',
     );
 
-    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
+    // Close chart modal, jump to Step 2, open AssumptionsModal and lower Governance score
+    fireEvent.click(screen.getByTestId('proof-chart-modal-close-btn'));
+    fireEvent.click(screen.getByTestId('wizard-step-2'));
+    fireEvent.click(screen.getByTestId('open-assumptions-modal-btn'));
     const govSlider = screen.getByLabelText('Governance & Security (0–6)');
     fireEvent.change(govSlider, { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('assumptions-modal-done-btn'));
+
+    fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
+    fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
+    fireEvent.click(screen.getByTestId('chart-tab-triad'));
     expect(screen.getByTestId('triad-matrix-trap-badge')).toHaveTextContent(
       'UNALIGNED_FOUNDATION',
     );
-    assertFiniteSvgGeometry(triadCard);
+    assertFiniteSvgGeometry(screen.getByTestId('triad-matrix-card'));
 
-    fireEvent.change(caseStudySelect, { target: { value: 'semi-manual' } });
-    fireEvent.click(tcoTab);
-    expect(tcoTab).toHaveAttribute('aria-selected', 'true');
+    // Switch to semi-manual and check TCO Scaling chart
+    fireEvent.click(screen.getByTestId('proof-chart-modal-close-btn'));
+    fireEvent.click(screen.getByTestId('wizard-step-1'));
+    fireEvent.click(screen.getByTestId('scenario-card-semi-manual'));
+    fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
+    fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
+    fireEvent.click(screen.getByTestId('chart-tab-tco'));
+    expect(screen.getByTestId('chart-tab-tco')).toHaveAttribute('aria-selected', 'true');
     const tcoCard = screen.getByTestId('tco-scaling-chart');
     assertFiniteSvgGeometry(tcoCard);
     expect(screen.getByTestId('tco-breakeven-badge')).toHaveTextContent(
       'Team 2 Break-Even: +$76k / 43.2% savings',
     );
+    void waterfallTab;
+    void tcoTab;
   });
 });
