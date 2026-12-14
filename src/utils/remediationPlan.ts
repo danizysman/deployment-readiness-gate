@@ -228,7 +228,7 @@ function buildGate2Fix(
     const beforeBatchLag = formatHours(currentReport.aiNaive.batchWaitHours);
     expectedImpact = `Eliminates ${beforeBatchLag} monolithic batch wait and clears Gate 2 WARN → PASS (bridged cycle ${afterCycle}).`;
   } else {
-    expectedImpact = `Drops bridged utilization ρ=${beforeRho} → ρ=${afterRho} (under 0.80 cap) and stabilizes cycle time ${beforeCycle} → ${afterCycle}.`;
+    expectedImpact = `Drops bridged utilization from ${beforeRho} to ${afterRho} (under 0.80 cap) and stabilizes cycle time ${beforeCycle} → ${afterCycle}.`;
   }
 
   const title =
