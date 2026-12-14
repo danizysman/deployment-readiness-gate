@@ -24,13 +24,22 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic Takeaway', () => {
-  it('renders horizontal G1–G6 pill strip and expands only one gate detail panel at a time', () => {
+describe('Slice 3 + Act 2: Exception-First Gate Strip, Tabbed Chart Stage & Diagnostic Takeaway', () => {
+  it('collapses all passing gates on READY and expands only one gate detail panel at a time when inspected', () => {
     render(<App />);
 
     const strip = screen.getByTestId('gate-pill-strip');
-    expect(strip).toHaveClass('grid-cols-3', 'sm:grid-cols-6');
+    expect(within(strip).queryByTestId('flagged-gate-strip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('gate-detail-panel')).not.toBeInTheDocument();
 
+    const passingToggle = within(strip).getByTestId('passing-gates-toggle');
+    expect(passingToggle).toHaveTextContent('✓ All 6 gates passing');
+    expect(passingToggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(passingToggle);
+    expect(passingToggle).toHaveAttribute('aria-expanded', 'true');
+
+    const passingStrip = within(strip).getByTestId('passing-gate-strip');
     const gateIds = [
       'G1_TARGET_OUTCOME',
       'G2_WORKFLOW_DEPENDENCIES',
@@ -40,33 +49,18 @@ describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic T
       'G6_INVESTMENT_EXIT',
     ] as const;
 
-    // All 6 gate pills render with G1..G6 badges
     gateIds.forEach((gateId, index) => {
-      const pill = within(strip).getByTestId(`gate-pill-${gateId}`);
+      const pill = within(passingStrip).getByTestId(`gate-pill-${gateId}`);
       expect(pill).toHaveTextContent(`G${index + 1}`);
-      expect(pill).toHaveAttribute(
-        'aria-expanded',
-        gateId === 'G1_TARGET_OUTCOME' ? 'true' : 'false',
-      );
+      expect(pill).toHaveAttribute('aria-expanded', 'false');
     });
 
-    // When all 6 gates pass (lending-memo), G1 starts expanded
-    expect(screen.getAllByTestId('gate-detail-panel')).toHaveLength(1);
-    expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
-      'data-gate-id',
-      'G1_TARGET_OUTCOME',
-    );
-
-    // Clicking G3 switches the single expanded panel to G3 and collapses G1
+    // Clicking G3 expands only G3
     fireEvent.click(screen.getByTestId('gate-pill-G3_DATA_GOVERNANCE'));
     expect(screen.getAllByTestId('gate-detail-panel')).toHaveLength(1);
     expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
       'data-gate-id',
       'G3_DATA_GOVERNANCE',
-    );
-    expect(screen.getByTestId('gate-pill-G1_TARGET_OUTCOME')).toHaveAttribute(
-      'aria-expanded',
-      'false',
     );
     expect(screen.getByTestId('gate-pill-G3_DATA_GOVERNANCE')).toHaveAttribute(
       'aria-expanded',
@@ -81,8 +75,9 @@ describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic T
       'false',
     );
 
-    // Clicking through G2, G4, G5, G6 each expands only that gate
+    // Clicking through G1, G2, G4, G5, G6 each expands only that gate
     for (const gateId of [
+      'G1_TARGET_OUTCOME',
       'G2_WORKFLOW_DEPENDENCIES',
       'G4_VALUE_CAPTURE',
       'G5_RESOURCE_TCO',
@@ -97,15 +92,20 @@ describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic T
     }
   });
 
-  it('defaults expanded gate to the first WARN or DISQUALIFIED gate when switching presets and stays 375px-safe', () => {
+  it('highlights DISQUALIFIED/WARN gates, auto-expands the #1 bottleneck, collapses passing gates, and stays 375px-safe', () => {
     setViewportWidth(375);
     render(<App />);
 
     // 375px viewport wrapper prevents horizontal overflow
     expect(document.querySelector('.overflow-x-hidden')).not.toBeNull();
 
-    // semi-manual has G2 as WARN -> defaults to G2 expanded
-    fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
+    const caseStudySelect = screen.getByTestId('case-study-select');
+
+    // semi-manual has G2 as WARN -> prominent flagged pill, G2 auto-expanded, 5 other gates collapsed
+    fireEvent.change(caseStudySelect, { target: { value: 'semi-manual' } });
+    expect(screen.getByTestId('flagged-gate-strip')).toContainElement(
+      screen.getByTestId('gate-pill-G2_WORKFLOW_DEPENDENCIES'),
+    );
     expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
       'data-gate-id',
       'G2_WORKFLOW_DEPENDENCIES',
@@ -113,15 +113,39 @@ describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic T
     expect(screen.getByTestId('gate-status-G2_WORKFLOW_DEPENDENCIES')).toHaveTextContent(
       'WARN',
     );
+    expect(screen.getByTestId('passing-gates-toggle')).toHaveTextContent(
+      '✓ 5 other gates passing',
+    );
 
-    // resume-trap has G2 DISQUALIFIED -> defaults to G2 expanded
-    fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
+    // resume-trap has G2/G4 DISQUALIFIED and G3/G6 WARN -> auto-expands G2, collapses 2 passing gates
+    fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
+    const flaggedStrip = screen.getByTestId('flagged-gate-strip');
+    expect(within(flaggedStrip).getByTestId('gate-status-G2_WORKFLOW_DEPENDENCIES')).toHaveTextContent(
+      'DISQUALIFIED',
+    );
+    expect(within(flaggedStrip).getByTestId('gate-status-G4_VALUE_CAPTURE')).toHaveTextContent(
+      'DISQUALIFIED',
+    );
+    expect(within(flaggedStrip).getByTestId('gate-status-G3_DATA_GOVERNANCE')).toHaveTextContent(
+      'WARN',
+    );
+    expect(within(flaggedStrip).getByTestId('gate-status-G6_INVESTMENT_EXIT')).toHaveTextContent(
+      'WARN',
+    );
     expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
       'data-gate-id',
       'G2_WORKFLOW_DEPENDENCIES',
     );
-    expect(screen.getByTestId('gate-status-G2_WORKFLOW_DEPENDENCIES')).toHaveTextContent(
-      'DISQUALIFIED',
+    expect(screen.getByTestId('passing-gates-toggle')).toHaveTextContent(
+      '✓ 2 other gates passing',
+    );
+
+    // Passing gates can still be expanded and inspected
+    fireEvent.click(screen.getByTestId('passing-gates-toggle'));
+    fireEvent.click(screen.getByTestId('gate-pill-G1_TARGET_OUTCOME'));
+    expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
+      'data-gate-id',
+      'G1_TARGET_OUTCOME',
     );
   });
 
@@ -187,33 +211,38 @@ describe('Slice 3: Compact G1–G6 Gate Strip, Tabbed Chart Stage & Diagnostic T
       /Healthy headroom across all 6 gates/i,
     );
 
+    const caseStudySelect = screen.getByTestId('case-study-select');
+
     // AT RISK on semi-manual -> G2 Batch Handoff bottleneck B=50 vs B=1
-    fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'semi-manual' } });
     expect(screen.getByTestId('diagnostic-takeaway')).toHaveTextContent(
       /#1 Bottleneck \(G2 Batch Handoff\): Monolithic batch size is B=50 vs\. B=1/i,
     );
 
     // BLOCKED on resume-trap -> G2 Review Queue ρ vs <1.00
-    fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
     expect(screen.getByTestId('diagnostic-takeaway')).toHaveTextContent(
       /#1 Bottleneck \(G2 Review Queue\): Bridged utilization is ρ=1\.20 vs\. <1\.00 stability limit/i,
     );
 
     // READY with auto-routing on compliance-triage -> mentions FP rate vs ceiling headroom
-    fireEvent.click(screen.getByRole('button', { name: /Compliance & Billing Anomaly Triage/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'compliance-triage' } });
     expect(screen.getByTestId('diagnostic-takeaway')).toHaveTextContent(
       /Healthy headroom across all 6 gates.*FP rate 0\.40% \(vs\. 0\.47% ceiling\)/i,
     );
 
     // Push FP rate past ceiling -> #1 Bottleneck (G4 Error Economics)
+    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
     const fpInput = screen.getByLabelText('Observed False-Positive Rate (p_FP) value');
     fireEvent.change(fpInput, { target: { value: '1.2' } });
     expect(screen.getByTestId('diagnostic-takeaway')).toHaveTextContent(
       /#1 Bottleneck \(G4 Error Economics\): False-positive rate is 1\.20% vs\. 0\.47% break-even ceiling/i,
     );
 
-    // Reset preset restores READY (G1 starts expanded) and toggling owner off triggers G1 takeaway
+    // Reset preset restores READY; inspect G1 and toggle owner off to trigger G1 takeaway
     fireEvent.click(screen.getByRole('button', { name: /Reset Preset/i }));
+    fireEvent.click(screen.getByTestId('passing-gates-toggle'));
+    fireEvent.click(screen.getByTestId('gate-pill-G1_TARGET_OUTCOME'));
     expect(screen.getByTestId('gate-detail-panel')).toHaveAttribute(
       'data-gate-id',
       'G1_TARGET_OUTCOME',

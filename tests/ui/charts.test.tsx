@@ -287,7 +287,8 @@ describe('SVG Visualization Components', () => {
     expect(screen.queryByTestId('triad-matrix-card')).not.toBeInTheDocument();
     assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
 
-    fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
+    const caseStudySelect = screen.getByTestId('case-study-select');
+    fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
     assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
     expect(screen.getByTestId('waterfall-unstable-badges')).toHaveTextContent(
       'UNBOUNDED QUEUE (ρ ≥ 1.0)',
@@ -301,6 +302,7 @@ describe('SVG Visualization Components', () => {
       'MANUAL_HANDOFF_BOTTLENECK',
     );
 
+    fireEvent.click(screen.getByTestId('fine-tune-assumptions-summary'));
     const govSlider = screen.getByLabelText('Governance & Security (0–6)');
     fireEvent.change(govSlider, { target: { value: '1' } });
     expect(screen.getByTestId('triad-matrix-trap-badge')).toHaveTextContent(
@@ -308,7 +310,7 @@ describe('SVG Visualization Components', () => {
     );
     assertFiniteSvgGeometry(triadCard);
 
-    fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
+    fireEvent.change(caseStudySelect, { target: { value: 'semi-manual' } });
     fireEvent.click(tcoTab);
     expect(tcoTab).toHaveAttribute('aria-selected', 'true');
     const tcoCard = screen.getByTestId('tco-scaling-chart');

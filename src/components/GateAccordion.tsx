@@ -10,6 +10,7 @@ import type {
 } from '../types/readiness.ts';
 import { sanitizePlainText } from '../utils/sanitize.ts';
 import { BenchmarkTooltip } from './BenchmarkTooltip.tsx';
+import { buildDiagnosticTakeaway } from './charts/DiagnosticChartStage.tsx';
 
 interface GateAccordionProps {
   gates: GateEvaluation[];
@@ -40,6 +41,27 @@ const STATUS_BADGE_CLASS: Record<GateStatus, string> = {
   WARN: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
   DISQUALIFIED:
     'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
+};
+
+const VERDICT_CALLOUT_META: Record<
+  ReadinessReport['overallVerdict'],
+  { label: string; badgeClass: string; surfaceClass: string }
+> = {
+  APPROVED_FOR_CAPITAL: {
+    label: 'READY',
+    badgeClass: 'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink',
+    surfaceClass: 'border-status-ready-ink/25 bg-status-ready-bg/45 text-ink',
+  },
+  CONDITIONAL_PILOT: {
+    label: 'AT RISK',
+    badgeClass: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+    surfaceClass: 'border-status-risk-ink/30 bg-status-risk-bg/55 text-ink',
+  },
+  CAPITAL_HOLD: {
+    label: 'BLOCKED',
+    badgeClass: 'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
+    surfaceClass: 'border-status-blocked-ink/30 bg-status-blocked-bg/55 text-ink',
+  },
 };
 
 interface BooleanToggleProps {
@@ -148,7 +170,7 @@ function WeekThresholdInput({
   );
 }
 
-function getInitialExpandedGate(
+function getPrimaryBottleneckGate(
   gates: GateEvaluation[],
   firstFailedGate: GateId | null,
 ): GateId | null {
@@ -156,14 +178,12 @@ function getInitialExpandedGate(
     return firstFailedGate;
   }
   const firstWarn = gates.find((gate) => gate.status === 'WARN');
-  if (firstWarn) {
-    return firstWarn.id;
-  }
-  return gates[0]?.id ?? 'G1_TARGET_OUTCOME';
+  return firstWarn ? firstWarn.id : null;
 }
 
 /**
- * Compact horizontal G1–G6 status pill strip with single-gate detail expansion and inline governance controls.
+ * Act 2 exception-first gate strip: highlights DISQUALIFIED/WARN gates prominently,
+ * auto-expands the #1 bottleneck gate, and collapses passing gates into a quiet disclosure pill.
  */
 export function GateAccordion({
   gates,
@@ -172,9 +192,17 @@ export function GateAccordion({
   report,
   onChange,
 }: GateAccordionProps) {
-  const [expandedGateId, setExpandedGateId] = useState<GateId | null>(() =>
-    getInitialExpandedGate(gates, firstFailedGate),
-  );
+  const autoTargetGateId = getPrimaryBottleneckGate(gates, firstFailedGate);
+  const [expandedGateId, setExpandedGateId] = useState<GateId | null>(autoTargetGateId);
+  const [prevAutoTarget, setPrevAutoTarget] = useState<GateId | null>(autoTargetGateId);
+  const [showPassingGates, setShowPassingGates] = useState(false);
+
+  if (prevAutoTarget !== autoTargetGateId) {
+    setPrevAutoTarget(autoTargetGateId);
+    if (autoTargetGateId !== null) {
+      setExpandedGateId(autoTargetGateId);
+    }
+  }
 
   function toggleGate(gateId: GateId) {
     setExpandedGateId((prev) => (prev === gateId ? null : gateId));
@@ -404,85 +432,157 @@ export function GateAccordion({
     }
   }
 
+  const flaggedGates = [
+    ...gates.filter((gate) => gate.status === 'DISQUALIFIED'),
+    ...gates.filter((gate) => gate.status === 'WARN'),
+  ];
+  const passingGates = gates.filter((gate) => gate.status === 'PASS');
+
   const expandedGate =
     expandedGateId !== null
       ? gates.find((gate) => gate.id === expandedGateId) ?? null
       : null;
 
+  const calloutMeta = VERDICT_CALLOUT_META[report.overallVerdict];
+  const diagnosisText = buildDiagnosticTakeaway(input, report);
+
+  function renderGatePill(gate: GateEvaluation, isProminent: boolean) {
+    const isExpanded = expandedGate?.id === gate.id;
+    const panelId = `gate-panel-${gate.id}`;
+    const meta = GATE_SHORT_META[gate.id];
+
+    return (
+      <li
+        key={gate.id}
+        data-testid={`gate-item-${gate.id}`}
+        className="min-w-0"
+      >
+        <button
+          type="button"
+          data-testid={`gate-pill-${gate.id}`}
+          aria-label={`${meta.code}: ${gate.name} (${gate.status})`}
+          aria-expanded={isExpanded}
+          aria-controls={panelId}
+          onClick={() => toggleGate(gate.id)}
+          className={`w-full min-h-11 rounded-lg px-2.5 py-2 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+            isProminent ? 'border-2 shadow-xs' : 'border'
+          } ${PILL_SURFACE_CLASS[gate.status]} ${
+            isExpanded
+              ? 'ring-2 ring-terracotta border-terracotta-hover shadow-xs'
+              : ''
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="font-mono text-xs font-bold tracking-tight">
+              {meta.code}
+            </span>
+            {isExpanded ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+            )}
+          </div>
+          <div className="mt-0.5 truncate text-[11px] font-medium text-ink">
+            {isProminent ? gate.name : meta.shortLabel}
+          </div>
+          <span
+            data-testid={`gate-status-${gate.id}`}
+            className={`mt-1 inline-flex max-w-full items-center truncate rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wide ${STATUS_BADGE_CLASS[gate.status]}`}
+          >
+            {gate.status}
+          </span>
+        </button>
+      </li>
+    );
+  }
+
+  const passingPillLabel =
+    flaggedGates.length > 0
+      ? `✓ ${passingGates.length} other ${passingGates.length === 1 ? 'gate' : 'gates'} passing`
+      : `✓ All ${passingGates.length} gates passing`;
+
   return (
     <section
-      aria-label="Six-Gate Capital Stepper"
+      aria-label="Step 2: Spot the Bottleneck"
       data-testid="gate-strip-section"
-      className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-3.5"
+      className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-4"
     >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="font-serif text-base sm:text-lg text-ink">
-            Sequential 6-Gate Capital Audit
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Select a gate pill (G1–G6) to inspect remediation actions and governance thresholds.
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
+            STEP 2 OF 4 · SPOT THE BOTTLENECK
           </p>
+          <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink">
+            Here is what happens when Monday traffic hits your current setup:
+          </h2>
         </div>
         <span className="font-mono text-[11px] font-medium text-ink-muted shrink-0 tabular-nums">
           {report.passedGateCount} / {gates.length} cleared
         </span>
       </div>
 
-      <ol
-        data-testid="gate-pill-strip"
-        className="grid grid-cols-3 sm:grid-cols-6 gap-2"
+      <div
+        data-testid="act2-diagnosis-callout"
+        className={`rounded-xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 ${calloutMeta.surfaceClass}`}
       >
-        {gates.map((gate) => {
-          const isExpanded = expandedGate?.id === gate.id;
-          const panelId = `gate-panel-${gate.id}`;
-          const meta = GATE_SHORT_META[gate.id];
+        <span
+          className={`inline-flex shrink-0 self-start sm:self-center items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wide ${calloutMeta.badgeClass}`}
+        >
+          {calloutMeta.label}
+        </span>
+        <p className="text-xs sm:text-sm leading-relaxed text-ink break-words">
+          {diagnosisText}
+        </p>
+      </div>
 
-          return (
-            <li
-              key={gate.id}
-              data-testid={`gate-item-${gate.id}`}
-              className="min-w-0"
+      <div data-testid="gate-pill-strip" className="space-y-2.5">
+        {flaggedGates.length > 0 ? (
+          <div className="space-y-1.5">
+            <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              Bottlenecks &amp; Warnings ({flaggedGates.length})
+            </div>
+            <ol
+              data-testid="flagged-gate-strip"
+              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"
             >
-              <button
-                type="button"
-                data-testid={`gate-pill-${gate.id}`}
-                aria-label={`${meta.code}: ${gate.name} (${gate.status})`}
-                aria-expanded={isExpanded}
-                aria-controls={panelId}
-                onClick={() => toggleGate(gate.id)}
-                className={`w-full min-h-11 rounded-lg border px-2 py-2 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
-                  PILL_SURFACE_CLASS[gate.status]
-                } ${
-                  isExpanded
-                    ? 'ring-2 ring-terracotta border-terracotta-hover shadow-xs'
-                    : ''
-                }`}
+              {flaggedGates.map((gate) => renderGatePill(gate, true))}
+            </ol>
+          </div>
+        ) : null}
+
+        {passingGates.length > 0 ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              data-testid="passing-gates-toggle"
+              aria-expanded={showPassingGates}
+              aria-controls="passing-gates-list"
+              onClick={() => setShowPassingGates((prev) => !prev)}
+              className="w-full min-h-11 flex items-center justify-between gap-2 rounded-lg border border-status-ready-ink/25 bg-status-ready-bg/45 px-3 py-2 text-left text-xs font-medium text-status-ready-ink hover:border-status-ready-ink/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer"
+            >
+              <span className="min-w-0 truncate">{passingPillLabel}</span>
+              <span className="inline-flex items-center gap-1 shrink-0 font-mono text-[11px] text-ink-muted">
+                <span>{showPassingGates ? 'Hide' : 'Click to inspect'}</span>
+                {showPassingGates ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </span>
+            </button>
+
+            {showPassingGates ? (
+              <ol
+                id="passing-gates-list"
+                data-testid="passing-gate-strip"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-2"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-xs font-bold tracking-tight">
-                    {meta.code}
-                  </span>
-                  {isExpanded ? (
-                    <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] font-medium text-ink">
-                  {meta.shortLabel}
-                </div>
-                <span
-                  data-testid={`gate-status-${gate.id}`}
-                  className={`mt-1 inline-flex max-w-full items-center truncate rounded border px-1 py-0.5 font-mono text-[9px] font-bold tracking-wide ${STATUS_BADGE_CLASS[gate.status]}`}
-                >
-                  {gate.status}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+                {passingGates.map((gate) => renderGatePill(gate, false))}
+              </ol>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       {expandedGate ? (
         <div

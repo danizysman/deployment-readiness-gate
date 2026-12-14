@@ -143,6 +143,7 @@ export function App() {
           onSelectPreset={handleSelectPreset}
           onTitleChange={(title) => handleUpdateInput({ title })}
           onResetPreset={handleResetPreset}
+          onOpenControls={() => setIsDrawerOpen(true)}
         />
 
         <div className="lg:flex lg:items-start lg:gap-6">
@@ -180,14 +181,15 @@ export function App() {
                   input={input}
                   report={report}
                   onChange={handleUpdateInput}
-                />
-
-                <TriadInputs
-                  input={input}
-                  triadTrap={report.triadTrap}
-                  triadDiagnosis={report.triadDiagnosis}
-                  onChange={handleUpdateInput}
-                />
+                >
+                  <TriadInputs
+                    input={input}
+                    triadTrap={report.triadTrap}
+                    triadDiagnosis={report.triadDiagnosis}
+                    onChange={handleUpdateInput}
+                    embedded
+                  />
+                </SensitivityControls>
               </div>
             </>
           ) : null}

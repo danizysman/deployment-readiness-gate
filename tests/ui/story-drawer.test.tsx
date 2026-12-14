@@ -34,47 +34,55 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('Slice 2: Story Header, Preset Framing, 380px Drawer & Advanced Physics', () => {
-  it('renders the top-level story header, eyebrow, intro paragraph, and 3-step micro-guide strip', () => {
+describe('Slice A: Tutorial Story Header, Single Case Study, 2 Primary Levers & Collapsed Disclosure', () => {
+  it('renders the tutorial story header, eyebrow, walkthrough narrative, and 4-step micro-guide strip', () => {
     render(<App />);
 
     const storyHeader = screen.getByTestId('story-header');
-    const eyebrow = within(storyHeader).getByText('PRE-BUILD PRODUCTION DIAGNOSTIC');
+    const eyebrow = within(storyHeader).getByText('INTERACTIVE TROUBLESHOOTING WALKTHROUGH');
     expect(eyebrow).toHaveClass('font-mono', 'text-terracotta');
 
     const headline = within(storyHeader).getByRole('heading', {
       level: 1,
-      name: 'Will Your AI System Survive Production?',
+      name: 'Let’s Stress-Test Your AI System Before Launch Day',
     });
     expect(headline).toHaveClass('font-serif', 'text-ink');
 
-    expect(storyHeader).toHaveTextContent(/seeded with realistic operational benchmarks/i);
-    expect(storyHeader).toHaveTextContent(/not have to guess queuing or variance parameters/i);
+    expect(storyHeader).toHaveTextContent(/Imagine your AI workflow just aced its internal demo/i);
+    expect(storyHeader).toHaveTextContent(/Follow the four steps below:/i);
 
     const microGuide = screen.getByTestId('story-micro-guide');
     expect(microGuide).toHaveClass('bg-surface', 'border', 'border-border', 'rounded-xl');
-    expect(microGuide).toHaveTextContent('01 / Pick a Baseline');
-    expect(microGuide).toHaveTextContent('02 / Check the Verdict');
-    expect(microGuide).toHaveTextContent('03 / Inspect What Breaks');
+    expect(microGuide).toHaveTextContent('01 / Set Your Workload');
+    expect(microGuide).toHaveTextContent('02 / Spot the Bottleneck');
+    expect(microGuide).toHaveTextContent('03 / See Why It Happens');
+    expect(microGuide).toHaveTextContent('04 / Fix It Live');
   });
 
-  it('renders all 4 preset cards with preserved IDs, failure-mode descriptions, and URL sync', () => {
+  it('renders a single active case-study card with a Switch case study select preserving all 4 preset IDs and URL sync', () => {
     vi.useFakeTimers();
     render(<App />);
 
     const presetBar = screen.getByTestId('preset-bar');
-    for (const preset of WORKFLOW_PRESETS) {
-      const btn = presetBar.querySelector(`button[data-preset-id="${preset.id}"]`);
-      expect(btn).not.toBeNull();
-      expect(btn).toHaveTextContent(preset.name);
-      expect(btn).toHaveTextContent(preset.subtitle);
-    }
+    expect(presetBar.querySelectorAll('button[data-preset-id]')).toHaveLength(0);
 
-    const semiBtn = presetBar.querySelector(
-      'button[data-preset-id="semi-manual"]',
-    ) as HTMLButtonElement;
-    fireEvent.click(semiBtn);
-    expect(semiBtn).toHaveAttribute('aria-pressed', 'true');
+    const activeCard = within(presetBar).getByTestId('active-case-study-card');
+    expect(activeCard).toHaveAttribute('data-preset-id', 'lending-memo');
+    expect(activeCard).toHaveTextContent(WORKFLOW_PRESETS[0].name);
+    expect(activeCard).toHaveTextContent(WORKFLOW_PRESETS[0].subtitle);
+
+    const select = within(presetBar).getByLabelText(/Switch case study/i) as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((opt) => opt.value);
+    expect(optionValues).toEqual(WORKFLOW_PRESETS.map((p) => p.id));
+
+    fireEvent.change(select, { target: { value: 'semi-manual' } });
+    expect(within(presetBar).getByTestId('active-case-study-card')).toHaveAttribute(
+      'data-preset-id',
+      'semi-manual',
+    );
+    expect(within(presetBar).getByTestId('active-case-study-card')).toHaveTextContent(
+      WORKFLOW_PRESETS[1].subtitle,
+    );
 
     act(() => {
       vi.advanceTimersByTime(250);
@@ -85,7 +93,7 @@ describe('Slice 2: Story Header, Preset Framing, 380px Drawer & Advanced Physics
   });
 
   it('toggles the 380px configuration drawer on desktop and operates as a 375px-safe slide-over on mobile', () => {
-    // 1. Desktop (1280px): starts open with 380px width and houses SensitivityControls + TriadInputs
+    // 1. Desktop (1280px): starts open with 380px width and houses SensitivityControls
     setViewportWidth(1280);
     render(<App />);
 
@@ -97,11 +105,6 @@ describe('Slice 2: Story Header, Preset Framing, 380px Drawer & Advanced Physics
     expect(
       within(desktopDrawer).getByRole('complementary', {
         name: 'Sensitivity and Economic Controls',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(desktopDrawer).getByRole('region', {
-        name: 'Tech Governance Organization Triad',
       }),
     ).toBeInTheDocument();
 
@@ -138,45 +141,55 @@ describe('Slice 2: Story Header, Preset Framing, 380px Drawer & Advanced Physics
     expect(screen.queryByTestId('config-drawer')).not.toBeInTheDocument();
   });
 
-  it('shows 4 primary queuing levers by default and collapses Advanced Physics inside a closed details element', () => {
+  it('shows only 2 primary sliders at top level and collapses provenance, batch size, TriadInputs, and Advanced Physics inside a single details disclosure', () => {
     render(<App />);
 
     const drawer = screen.getByTestId('config-drawer');
+    const primarySection = within(drawer).getByTestId('primary-workload-levers');
     const details = within(drawer).getByTestId(
-      'advanced-physics-details',
+      'fine-tune-assumptions-details',
     ) as HTMLDetailsElement;
-    const summary = within(details).getByTestId('advanced-physics-summary');
+    const summary = within(details).getByTestId('fine-tune-assumptions-summary');
 
-    expect(summary).toHaveTextContent('Advanced Physics');
+    expect(summary).toHaveTextContent('Fine-tune architecture & queuing assumptions');
     expect(details).not.toHaveAttribute('open');
     expect(details.open).toBe(false);
 
-    // 4 primary levers are outside <details> and visible by default
-    const primaryLabels = [
-      'Arrival Rate (λ, items/wk)',
-      'Reviewer Count (c)',
-      'Provenance Coverage (r_prov)',
-      'Batch Size (B)',
-    ];
+    // Only 2 primary sliders are outside <details> and visible by default with conversational helpers
+    expect(primarySection.querySelectorAll('input[type="range"]')).toHaveLength(2);
+    expect(primarySection).toHaveTextContent(
+      'How many requests or cases hit the AI each week?',
+    );
+    expect(primarySection).toHaveTextContent(
+      'How many people can verify flagged or uncertain outputs?',
+    );
+
+    const primaryLabels = ['Arrival Rate (λ, items/wk)', 'Reviewer Count (c)'];
     for (const label of primaryLabels) {
-      const control = within(drawer).getByLabelText(label);
+      const control = within(primarySection).getByLabelText(label);
       expect(details).not.toContainElement(control);
       expect(control).toBeVisible();
     }
 
-    // 4 Advanced Physics controls live inside <details>
-    const advancedLabels = [
+    // Provenance, batch size, TriadInputs, and Advanced Physics live inside the single <details>
+    const collapsedLabels = [
+      'Provenance Coverage (r_prov)',
+      'Batch Size (B)',
       'Arrival Variance (c_a²)',
       'Service Variance (c_s²)',
       'Weekly SME Eval Hours',
       'Annual Model Churn (%)',
+      'Review Hours / Reviewer / Week (H_rev)',
+      'Technology Readiness (0–6)',
+      'Governance & Security (0–6)',
+      'Organizational Readiness (0–6)',
     ];
-    for (const label of advancedLabels) {
+    for (const label of collapsedLabels) {
       const control = within(details).getByLabelText(label);
       expect(details).toContainElement(control);
     }
 
-    // Open Advanced Physics and verify live engine updates
+    // Open disclosure and verify live engine updates
     fireEvent.click(summary);
     expect(details).toHaveAttribute('open');
     expect(details.open).toBe(true);
