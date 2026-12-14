@@ -295,7 +295,7 @@ export function DiagnosticChartStage({
                 aria-selected={isActive}
                 aria-controls={`chart-panel-${tab.id}`}
                 onClick={() => setManualTab(tab.id)}
-                className={`min-h-10 sm:min-h-9 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta truncate ${
+                className={`min-h-11 sm:min-h-9 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta truncate ${
                   isActive
                     ? 'bg-terracotta-hover text-surface shadow-xs font-semibold'
                     : 'text-ink-muted hover:text-ink'

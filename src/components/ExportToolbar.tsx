@@ -135,7 +135,7 @@ export function ExportToolbar({ input, report }: ExportToolbarProps) {
             type="button"
             data-testid="copy-share-link-btn"
             onClick={() => void handleCopyShareLink()}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-terracotta/40 bg-terracotta/12 px-3 py-1.5 text-xs font-semibold text-terracotta-hover hover:bg-terracotta/20 transition-colors cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-terracotta/40 bg-terracotta/12 px-3 py-1.5 text-xs font-semibold text-terracotta-hover hover:bg-terracotta/20 transition-colors cursor-pointer"
           >
             {copiedTarget === 'link' ? (
               <Check className="h-3.5 w-3.5 shrink-0 text-status-ready-ink" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function ExportToolbar({ input, report }: ExportToolbarProps) {
             type="button"
             data-testid="copy-markdown-brief-btn"
             onClick={() => void handleCopyMarkdown()}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
           >
             {copiedTarget === 'markdown' ? (
               <Check className="h-3.5 w-3.5 shrink-0 text-status-ready-ink" aria-hidden="true" />
@@ -167,7 +167,7 @@ export function ExportToolbar({ input, report }: ExportToolbarProps) {
             type="button"
             data-testid="download-markdown-brief-btn"
             onClick={handleDownloadMarkdown}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Download .md Brief</span>
@@ -177,7 +177,7 @@ export function ExportToolbar({ input, report }: ExportToolbarProps) {
             type="button"
             data-testid="print-brief-btn"
             onClick={handlePrint}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-ink hover:border-terracotta-hover transition-colors cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Print / Save PDF</span>
