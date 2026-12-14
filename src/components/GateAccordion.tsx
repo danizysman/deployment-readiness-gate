@@ -19,16 +19,27 @@ interface GateAccordionProps {
   onChange: (patch: Partial<WorkflowInput>) => void;
 }
 
-const STATUS_BADGE_CLASS: Record<GateStatus, string> = {
-  PASS: 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass',
-  WARN: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  DISQUALIFIED: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
+const GATE_SHORT_META: Record<GateId, { code: string; shortLabel: string }> = {
+  G1_TARGET_OUTCOME: { code: 'G1', shortLabel: 'Outcome' },
+  G2_WORKFLOW_DEPENDENCIES: { code: 'G2', shortLabel: 'Queuing' },
+  G3_DATA_GOVERNANCE: { code: 'G3', shortLabel: 'Security' },
+  G4_VALUE_CAPTURE: { code: 'G4', shortLabel: 'Value' },
+  G5_RESOURCE_TCO: { code: 'G5', shortLabel: 'TCO' },
+  G6_INVESTMENT_EXIT: { code: 'G6', shortLabel: 'Exit' },
 };
 
-const STEP_DOT_CLASS: Record<GateStatus, string> = {
-  PASS: 'bg-kortex-pass text-slate-950',
-  WARN: 'bg-kortex-warn text-slate-950',
-  DISQUALIFIED: 'bg-kortex-fail text-white',
+const PILL_SURFACE_CLASS: Record<GateStatus, string> = {
+  PASS: 'border-status-ready-ink/25 bg-status-ready-bg/65 text-status-ready-ink hover:border-status-ready-ink/50',
+  WARN: 'border-status-risk-ink/30 bg-status-risk-bg/75 text-status-risk-ink hover:border-status-risk-ink/60',
+  DISQUALIFIED:
+    'border-status-blocked-ink/30 bg-status-blocked-bg/75 text-status-blocked-ink hover:border-status-blocked-ink/60',
+};
+
+const STATUS_BADGE_CLASS: Record<GateStatus, string> = {
+  PASS: 'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink',
+  WARN: 'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  DISQUALIFIED:
+    'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
 };
 
 interface BooleanToggleProps {
@@ -43,21 +54,21 @@ function BooleanToggle({ id, label, checked, hint, onChange }: BooleanToggleProp
   return (
     <label
       htmlFor={id}
-      className="flex items-start gap-2.5 rounded-lg border border-kortex-border bg-kortex-surface/70 p-2.5 cursor-pointer hover:border-slate-600 transition-colors"
+      className="flex items-start gap-2.5 rounded-lg border border-border bg-surface p-2.5 cursor-pointer hover:border-terracotta/60 transition-colors"
     >
       <input
         id={id}
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-600 bg-kortex-bg text-kortex-accent focus:ring-kortex-accent"
+        className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-terracotta-hover focus:ring-terracotta"
       />
       <span className="min-w-0 space-y-0.5">
-        <span className="block text-xs font-medium text-slate-100 break-words">
+        <span className="block text-xs font-medium text-ink break-words">
           {label}
         </span>
         {hint ? (
-          <span className="block text-[11px] text-slate-400 break-words">
+          <span className="block text-[11px] text-ink-muted break-words">
             {hint}
           </span>
         ) : null}
@@ -87,12 +98,12 @@ function WeekThresholdInput({
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <div className="rounded-lg border border-kortex-border bg-kortex-surface/70 p-2.5 space-y-1.5">
+    <div className="rounded-lg border border-border bg-surface p-2.5 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-medium text-slate-100">
+        <label htmlFor={id} className="text-xs font-medium text-ink">
           {label}
         </label>
-        <span className="text-xs font-semibold text-kortex-accent tabular-nums">
+        <span className="font-mono text-xs font-semibold text-terracotta-hover tabular-nums">
           {safeValue}w
         </span>
       </div>
@@ -129,30 +140,30 @@ function WeekThresholdInput({
             }
           }}
           onBlur={() => setDraft(null)}
-          className="w-16 shrink-0 rounded border border-kortex-border bg-kortex-bg px-2 py-1 text-right text-xs text-slate-100 tabular-nums focus:border-kortex-accent focus:outline-none"
+          className="w-16 shrink-0 rounded border border-border bg-canvas px-2 py-1 text-right font-mono text-xs text-ink tabular-nums focus:border-terracotta-hover focus:outline-none"
         />
       </div>
-      <p className="text-[11px] text-slate-400">{thresholdHint}</p>
+      <p className="text-[11px] text-ink-muted">{thresholdHint}</p>
     </div>
   );
 }
 
-function getInitialExpandedGates(
+function getInitialExpandedGate(
   gates: GateEvaluation[],
   firstFailedGate: GateId | null,
-): Set<GateId> {
+): GateId | null {
   if (firstFailedGate) {
-    return new Set([firstFailedGate]);
+    return firstFailedGate;
   }
   const firstWarn = gates.find((gate) => gate.status === 'WARN');
   if (firstWarn) {
-    return new Set([firstWarn.id]);
+    return firstWarn.id;
   }
-  return new Set(['G1_TARGET_OUTCOME']);
+  return gates[0]?.id ?? 'G1_TARGET_OUTCOME';
 }
 
 /**
- * Interactive 6-gate sequential stepper with live disqualifier callouts and inline governance controls.
+ * Compact horizontal G1–G6 status pill strip with single-gate detail expansion and inline governance controls.
  */
 export function GateAccordion({
   gates,
@@ -161,27 +172,19 @@ export function GateAccordion({
   report,
   onChange,
 }: GateAccordionProps) {
-  const [expandedGates, setExpandedGates] = useState<Set<GateId>>(() =>
-    getInitialExpandedGates(gates, firstFailedGate),
+  const [expandedGateId, setExpandedGateId] = useState<GateId | null>(() =>
+    getInitialExpandedGate(gates, firstFailedGate),
   );
 
   function toggleGate(gateId: GateId) {
-    setExpandedGates((prev) => {
-      const next = new Set(prev);
-      if (next.has(gateId)) {
-        next.delete(gateId);
-      } else {
-        next.add(gateId);
-      }
-      return next;
-    });
+    setExpandedGateId((prev) => (prev === gateId ? null : gateId));
   }
 
   function renderGateControls(gateId: GateId) {
     switch (gateId) {
       case 'G1_TARGET_OUTCOME': {
         return (
-          <div className="space-y-2.5 pt-2 border-t border-kortex-border/70">
+          <div className="space-y-2.5 pt-2.5 border-t border-border">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <BooleanToggle
                 id="g1-has-owner"
@@ -202,7 +205,7 @@ export function GateAccordion({
               <div className="min-w-0 space-y-1">
                 <label
                   htmlFor="g1-owner-role"
-                  className="block text-[11px] font-medium text-slate-300"
+                  className="block text-[11px] font-medium text-ink-muted"
                 >
                   Executive Owner Role
                 </label>
@@ -213,13 +216,13 @@ export function GateAccordion({
                   value={input.executiveOwnerRole}
                   onChange={(event) => onChange({ executiveOwnerRole: event.target.value })}
                   placeholder="e.g. Chief Credit Officer"
-                  className="w-full rounded-lg border border-kortex-border bg-kortex-bg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-kortex-accent focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted/60 focus:border-terracotta-hover focus:outline-none"
                 />
               </div>
               <div className="min-w-0 space-y-1">
                 <label
                   htmlFor="g1-target-metric"
-                  className="block text-[11px] font-medium text-slate-300"
+                  className="block text-[11px] font-medium text-ink-muted"
                 >
                   Target Enterprise Metric
                 </label>
@@ -230,7 +233,7 @@ export function GateAccordion({
                   value={input.targetMetricName}
                   onChange={(event) => onChange({ targetMetricName: event.target.value })}
                   placeholder="e.g. Credit Decision Turnaround SLA"
-                  className="w-full rounded-lg border border-kortex-border bg-kortex-bg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-kortex-accent focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted/60 focus:border-terracotta-hover focus:outline-none"
                 />
               </div>
             </div>
@@ -243,24 +246,24 @@ export function GateAccordion({
           ? report.naiveVsBaselineCycleGainPct.toFixed(1)
           : '0.0';
         return (
-          <div className="pt-2 border-t border-kortex-border/70 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-            <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">Bridged ρ</div>
-              <div className="font-semibold text-white tabular-nums">
+          <div className="pt-2.5 border-t border-border grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">Bridged ρ</div>
+              <div className="font-mono font-semibold text-ink tabular-nums">
                 {Number.isFinite(report.aiBridged.utilization)
                   ? report.aiBridged.utilization.toFixed(3)
                   : '∞'}
               </div>
             </div>
-            <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">AI-Naive Gain</div>
-              <div className="font-semibold text-white tabular-nums">
+            <div className="rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">AI-Naive Gain</div>
+              <div className="font-mono font-semibold text-ink tabular-nums">
                 {naiveGainLabel}%
               </div>
             </div>
-            <div className="col-span-2 sm:col-span-1 rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">Batch Size (B)</div>
-              <div className="font-semibold text-white tabular-nums">
+            <div className="col-span-2 sm:col-span-1 rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">Batch Size (B)</div>
+              <div className="font-mono font-semibold text-ink tabular-nums">
                 {safeBatchSize}{' '}
                 {safeBatchSize > 1 ? '(Rolling = 1 in Bridged)' : '(Rolling)'}
               </div>
@@ -270,8 +273,8 @@ export function GateAccordion({
       }
       case 'G3_DATA_GOVERNANCE': {
         return (
-          <div className="space-y-2.5 pt-2 border-t border-kortex-border/70">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+          <div className="space-y-2.5 pt-2.5 border-t border-border">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
               <span>Security & Audit Controls</span>
               <BenchmarkTooltip
                 label="Gate 3 security governance"
@@ -306,23 +309,23 @@ export function GateAccordion({
       }
       case 'G4_VALUE_CAPTURE': {
         return (
-          <div className="space-y-2.5 pt-2 border-t border-kortex-border/70">
+          <div className="space-y-2.5 pt-2.5 border-t border-border">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-                <div className="text-[11px] text-slate-400">Break-Even FP Ceiling</div>
-                <div className="font-semibold text-white tabular-nums">
+              <div className="rounded-lg border border-border bg-surface p-2.5">
+                <div className="font-mono text-[11px] text-ink-muted">Break-Even FP Ceiling</div>
+                <div className="font-mono font-semibold text-ink tabular-nums">
                   {(report.risk.maxTolerableFpRate * 100).toFixed(2)}%
                 </div>
               </div>
-              <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-                <div className="text-[11px] text-slate-400">Min Precision</div>
-                <div className="font-semibold text-white tabular-nums">
+              <div className="rounded-lg border border-border bg-surface p-2.5">
+                <div className="font-mono text-[11px] text-ink-muted">Min Precision</div>
+                <div className="font-mono font-semibold text-ink tabular-nums">
                   {(report.risk.minRequiredPrecision * 100).toFixed(2)}%
                 </div>
               </div>
-              <div className="col-span-2 sm:col-span-1 rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-                <div className="text-[11px] text-slate-400">Realized Savings</div>
-                <div className="font-semibold text-white tabular-nums">
+              <div className="col-span-2 sm:col-span-1 rounded-lg border border-border bg-surface p-2.5">
+                <div className="font-mono text-[11px] text-ink-muted">Realized Savings</div>
+                <div className="font-mono font-semibold text-ink tabular-nums">
                   ${report.risk.weeklyRealizedSavings.toFixed(0)}/wk
                 </div>
               </div>
@@ -341,22 +344,22 @@ export function GateAccordion({
         const weeklySmeCost =
           safeNonNeg(input.weeklySmeEvalHours) * safeNonNeg(input.smeHourlyCost);
         return (
-          <div className="pt-2 border-t border-kortex-border/70 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">Weekly SME Eval Cost</div>
-              <div className="font-semibold text-white tabular-nums">
+          <div className="pt-2.5 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">Weekly SME Eval Cost</div>
+              <div className="font-mono font-semibold text-ink tabular-nums">
                 ${weeklySmeCost.toFixed(0)}/wk
               </div>
             </div>
-            <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">Gross Labor Saved</div>
-              <div className="font-semibold text-white tabular-nums">
+            <div className="rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">Gross Labor Saved</div>
+              <div className="font-mono font-semibold text-ink tabular-nums">
                 ${report.risk.weeklyGrossSavings.toFixed(0)}/wk
               </div>
             </div>
-            <div className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-2">
-              <div className="text-[11px] text-slate-400">Shared Break-Even</div>
-              <div className="font-semibold text-kortex-accent tabular-nums">
+            <div className="rounded-lg border border-border bg-surface p-2.5">
+              <div className="font-mono text-[11px] text-ink-muted">Shared Break-Even</div>
+              <div className="font-mono font-semibold text-terracotta-hover tabular-nums">
                 {report.tcoBreakEvenTeam ? `Team ${report.tcoBreakEvenTeam}` : 'N/A'}
               </div>
             </div>
@@ -365,7 +368,7 @@ export function GateAccordion({
       }
       case 'G6_INVESTMENT_EXIT': {
         return (
-          <div className="space-y-2.5 pt-2 border-t border-kortex-border/70">
+          <div className="space-y-2.5 pt-2.5 border-t border-border">
             <BooleanToggle
               id="g6-kill-criteria"
               label="Quantitative Kill Criteria Committed"
@@ -401,111 +404,143 @@ export function GateAccordion({
     }
   }
 
+  const expandedGate =
+    expandedGateId !== null
+      ? gates.find((gate) => gate.id === expandedGateId) ?? null
+      : null;
+
   return (
     <section
       aria-label="Six-Gate Capital Stepper"
-      className="rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-3"
+      data-testid="gate-strip-section"
+      className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-3.5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-white">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="font-serif text-base sm:text-lg text-ink">
             Sequential 6-Gate Capital Audit
           </h2>
-          <p className="text-xs text-slate-400">
-            Click any gate to inspect remediation actions or toggle governance thresholds.
+          <p className="text-xs text-ink-muted">
+            Select a gate pill (G1–G6) to inspect remediation actions and governance thresholds.
           </p>
         </div>
+        <span className="font-mono text-[11px] font-medium text-ink-muted shrink-0 tabular-nums">
+          {report.passedGateCount} / {gates.length} cleared
+        </span>
       </div>
 
-      <ol className="space-y-2.5">
-        {gates.map((gate, index) => {
-          const isExpanded = expandedGates.has(gate.id);
+      <ol
+        data-testid="gate-pill-strip"
+        className="grid grid-cols-3 sm:grid-cols-6 gap-2"
+      >
+        {gates.map((gate) => {
+          const isExpanded = expandedGate?.id === gate.id;
           const panelId = `gate-panel-${gate.id}`;
+          const meta = GATE_SHORT_META[gate.id];
 
           return (
             <li
               key={gate.id}
               data-testid={`gate-item-${gate.id}`}
-              className="rounded-lg border border-kortex-border bg-kortex-bg/60 overflow-hidden"
+              className="min-w-0"
             >
               <button
                 type="button"
+                data-testid={`gate-pill-${gate.id}`}
+                aria-label={`${meta.code}: ${gate.name} (${gate.status})`}
                 aria-expanded={isExpanded}
                 aria-controls={panelId}
                 onClick={() => toggleGate(gate.id)}
-                className="w-full text-left p-3 sm:p-3.5 flex items-start gap-3 hover:bg-kortex-bg transition-colors"
+                className={`w-full min-h-11 rounded-lg border px-2 py-2 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+                  PILL_SURFACE_CLASS[gate.status]
+                } ${
+                  isExpanded
+                    ? 'ring-2 ring-terracotta border-terracotta-hover shadow-xs'
+                    : ''
+                }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${STEP_DOT_CLASS[gate.status]}`}
-                >
-                  {index + 1}
-                </span>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs sm:text-sm font-semibold text-white break-words">
-                      {gate.name}
-                    </span>
-                    <span
-                      data-testid={`gate-status-${gate.id}`}
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${STATUS_BADGE_CLASS[gate.status]}`}
-                    >
-                      {gate.status}
-                    </span>
-                    <span className="inline-flex items-center rounded border border-kortex-border bg-kortex-surface px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                      {gate.kortexStage}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 break-words">
-                    {sanitizePlainText(gate.headline, 300)}
-                  </p>
-                </div>
-
-                <span className="mt-1 shrink-0 text-slate-400">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-xs font-bold tracking-tight">
+                    {meta.code}
+                  </span>
                   {isExpanded ? (
-                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                    <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
                   )}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-ink">
+                  {meta.shortLabel}
+                </div>
+                <span
+                  data-testid={`gate-status-${gate.id}`}
+                  className={`mt-1 inline-flex max-w-full items-center truncate rounded border px-1 py-0.5 font-mono text-[9px] font-bold tracking-wide ${STATUS_BADGE_CLASS[gate.status]}`}
+                >
+                  {gate.status}
                 </span>
               </button>
-
-              {isExpanded ? (
-                <div
-                  id={panelId}
-                  className="border-t border-kortex-border bg-kortex-bg/90 p-3 sm:p-3.5 space-y-3"
-                >
-                  {gate.disqualifierReason ? (
-                    <div
-                      role="alert"
-                      className="rounded-lg border border-kortex-fail/40 bg-kortex-fail/10 p-2.5 text-xs text-red-100 break-words"
-                    >
-                      {sanitizePlainText(gate.disqualifierReason, 500)}
-                    </div>
-                  ) : null}
-
-                  <div className="rounded-lg border border-kortex-border bg-kortex-surface/50 p-2.5 text-xs space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-kortex-accent">
-                        Remediation Action
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        Kortex Stage: {gate.kortexStage}
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed break-words">
-                      {gate.remediationAction}
-                    </p>
-                  </div>
-
-                  {renderGateControls(gate.id)}
-                </div>
-              ) : null}
             </li>
           );
         })}
       </ol>
+
+      {expandedGate ? (
+        <div
+          id={`gate-panel-${expandedGate.id}`}
+          data-testid="gate-detail-panel"
+          data-gate-id={expandedGate.id}
+          className="rounded-lg border border-border bg-canvas/70 p-3.5 sm:p-4 space-y-3"
+        >
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center rounded bg-ink px-1.5 py-0.5 font-mono text-[10px] font-bold text-surface">
+                  {GATE_SHORT_META[expandedGate.id].code}
+                </span>
+                <h3 className="font-serif text-sm sm:text-base text-ink break-words">
+                  {expandedGate.name}
+                </h3>
+                <span
+                  className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${STATUS_BADGE_CLASS[expandedGate.status]}`}
+                >
+                  {expandedGate.status}
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted break-words">
+                {sanitizePlainText(expandedGate.headline, 300)}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 self-start items-center rounded border border-border bg-surface px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+              {expandedGate.kortexStage}
+            </span>
+          </div>
+
+          {expandedGate.disqualifierReason ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-status-blocked-ink/30 bg-status-blocked-bg p-2.5 text-xs text-status-blocked-ink break-words"
+            >
+              {sanitizePlainText(expandedGate.disqualifierReason, 500)}
+            </div>
+          ) : null}
+
+          <div className="rounded-lg border border-border bg-surface p-2.5 text-xs space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-terracotta-hover">
+                Remediation Action
+              </span>
+              <span className="font-mono text-[11px] text-ink-muted">
+                Kortex Stage: {expandedGate.kortexStage}
+              </span>
+            </div>
+            <p className="text-ink-muted leading-relaxed break-words">
+              {expandedGate.remediationAction}
+            </p>
+          </div>
+
+          {renderGateControls(expandedGate.id)}
+        </div>
+      ) : null}
     </section>
   );
 }

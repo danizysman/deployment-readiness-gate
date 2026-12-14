@@ -6,6 +6,7 @@ interface TriadMatrixCardProps {
   orgScore: number;
   triadTrap: StructuralTrap;
   triadDiagnosis: string;
+  embedded?: boolean;
 }
 
 const ALIGNMENT_THRESHOLD = 4;
@@ -17,19 +18,15 @@ const CENTER_Y = 148;
 const MAX_RADIUS = 88;
 
 const TRAP_BADGE_CLASS: Record<StructuralTrap, string> = {
-  BRIDGED_DEPLOYMENT: 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass',
-  MANUAL_HANDOFF_BOTTLENECK: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  ISOLATED_PILOT_TRAP: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  BUREAUCRATIC_STAGNATION: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-  UNALIGNED_FOUNDATION: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
-};
-
-const TRAP_STROKE_COLOR: Record<StructuralTrap, string> = {
-  BRIDGED_DEPLOYMENT: '#10b981',
-  MANUAL_HANDOFF_BOTTLENECK: '#f59e0b',
-  ISOLATED_PILOT_TRAP: '#f59e0b',
-  BUREAUCRATIC_STAGNATION: '#f59e0b',
-  UNALIGNED_FOUNDATION: '#ef4444',
+  BRIDGED_DEPLOYMENT: 'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink',
+  MANUAL_HANDOFF_BOTTLENECK:
+    'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  ISOLATED_PILOT_TRAP:
+    'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  BUREAUCRATIC_STAGNATION:
+    'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
+  UNALIGNED_FOUNDATION:
+    'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
 };
 
 interface AxisConfig {
@@ -105,6 +102,7 @@ export function TriadMatrixCard({
   orgScore,
   triadTrap,
   triadDiagnosis,
+  embedded = false,
 }: TriadMatrixCardProps) {
   const scoresById: Record<AxisConfig['id'], number> = {
     tech: clampScore(techScore),
@@ -117,33 +115,36 @@ export function TriadMatrixCard({
     polarToCartesian(scoresById[axis.id], axis.angleRad),
   );
   const scorePolygon = scorePoints.map((pt) => `${pt.x},${pt.y}`).join(' ');
-  const activeColor = TRAP_STROKE_COLOR[triadTrap];
+
+  const containerClass = embedded
+    ? 'min-w-0 space-y-3'
+    : 'min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-3';
 
   return (
     <section
       aria-label="Triad Matrix Diagnostic Card"
       data-testid="triad-matrix-card"
-      className="min-w-0 rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-3"
+      className={containerClass}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-white">
+          <h2 className="font-serif text-base text-ink">
             Triad Alignment Matrix
           </h2>
-          <p className="text-xs text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             3-axis capability balance (0–6 scale; ≥ 4 alignment threshold ring).
           </p>
         </div>
 
         <span
           data-testid="triad-matrix-trap-badge"
-          className={`inline-flex max-w-full shrink-0 self-start items-center rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide break-words ${TRAP_BADGE_CLASS[triadTrap]}`}
+          className={`inline-flex max-w-full shrink-0 self-start items-center rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold tracking-wide break-words ${TRAP_BADGE_CLASS[triadTrap]}`}
         >
           {triadTrap}
         </span>
       </div>
 
-      <div className="w-full overflow-hidden rounded-lg border border-kortex-border bg-kortex-bg/60 p-2">
+      <div className="w-full overflow-hidden rounded-lg border border-border bg-canvas/60 p-2">
         <svg
           viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           className="w-full h-auto block max-w-sm mx-auto"
@@ -155,7 +156,7 @@ export function TriadMatrixCard({
               key={level}
               points={trianglePointsForScore(level)}
               fill="none"
-              stroke={level === ALIGNMENT_THRESHOLD ? '#38bdf8' : '#1f2937'}
+              stroke={level === ALIGNMENT_THRESHOLD ? '#A65329' : '#DDD0BC'}
               strokeWidth={level === ALIGNMENT_THRESHOLD ? 1.5 : 1}
               strokeDasharray={level === ALIGNMENT_THRESHOLD ? '4 3' : undefined}
               strokeOpacity={level === ALIGNMENT_THRESHOLD ? 0.75 : 1}
@@ -167,7 +168,7 @@ export function TriadMatrixCard({
             cy={CENTER_Y}
             r={thresholdRadius}
             fill="none"
-            stroke="#38bdf8"
+            stroke="#A65329"
             strokeWidth={1.25}
             strokeDasharray="3 4"
             strokeOpacity={0.55}
@@ -186,25 +187,25 @@ export function TriadMatrixCard({
                   y1={CENTER_Y}
                   x2={outer.x}
                   y2={outer.y}
-                  stroke="#334155"
+                  stroke="#DDD0BC"
                   strokeWidth={1.25}
                 />
                 <circle
                   cx={thresholdPt.x}
                   cy={thresholdPt.y}
                   r={3}
-                  fill="#0b0f17"
-                  stroke="#38bdf8"
+                  fill="#FAF5EC"
+                  stroke="#A65329"
                   strokeWidth={1.5}
                 />
                 <text
                   x={axis.labelX}
                   y={axis.labelY}
                   textAnchor={axis.textAnchor}
-                  fill="#f8fafc"
+                  fill="#1F1915"
                   fontSize="12"
                   fontWeight="600"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-sans), ui-sans-serif, system-ui, sans-serif"
                 >
                   {axis.label}
                 </text>
@@ -212,10 +213,10 @@ export function TriadMatrixCard({
                   x={axis.labelX}
                   y={axis.labelY + 15}
                   textAnchor={axis.textAnchor}
-                  fill={aligned ? '#10b981' : '#f59e0b'}
+                  fill={aligned ? '#245233' : '#8A4B14'}
                   fontSize="11"
                   fontWeight="700"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                 >
                   {`${score} / 6`}
                 </text>
@@ -225,10 +226,10 @@ export function TriadMatrixCard({
 
           <polygon
             points={scorePolygon}
-            fill={activeColor}
-            fillOpacity={0.22}
-            stroke={activeColor}
-            strokeWidth={2.5}
+            fill="#C56A3C"
+            fillOpacity={0.18}
+            stroke="#A65329"
+            strokeWidth={2}
             strokeLinejoin="round"
             data-testid="triad-score-polygon"
           />
@@ -246,8 +247,8 @@ export function TriadMatrixCard({
                 cx={pt.x}
                 cy={pt.y}
                 r={4.5}
-                fill={aligned ? '#10b981' : '#f59e0b'}
-                stroke="#0b0f17"
+                fill={aligned ? '#245233' : '#C56A3C'}
+                stroke="#FAF5EC"
                 strokeWidth={1.5}
               >
                 <title>{`${axis.label}: ${score} / 6`}</title>
@@ -259,10 +260,10 @@ export function TriadMatrixCard({
             x={CENTER_X}
             y={VIEWBOX_HEIGHT - 8}
             textAnchor="middle"
-            fill="#38bdf8"
+            fill="#574C43"
             fontSize="10.5"
             fontWeight="600"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
+            fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
           >
             Dashed ring = ≥ 4 / 6 alignment threshold
           </text>
@@ -276,12 +277,12 @@ export function TriadMatrixCard({
           return (
             <div
               key={`chip-${axis.id}`}
-              className="rounded-lg border border-kortex-border bg-kortex-bg/70 px-2 py-1.5"
+              className="rounded-lg border border-border bg-surface-muted/60 px-2 py-1.5"
             >
-              <div className="text-slate-400">{axis.shortLabel}</div>
+              <div className="font-mono text-ink-muted">{axis.shortLabel}</div>
               <div
-                className={`font-bold tabular-nums ${
-                  aligned ? 'text-kortex-pass' : 'text-kortex-warn'
+                className={`font-mono font-bold tabular-nums ${
+                  aligned ? 'text-status-ready-ink' : 'text-status-risk-ink'
                 }`}
               >
                 {score}/6 · {aligned ? 'Aligned' : 'Gap'}
@@ -293,7 +294,7 @@ export function TriadMatrixCard({
 
       <p
         data-testid="triad-matrix-diagnosis"
-        className="rounded-lg border border-kortex-border bg-kortex-bg/70 p-3 text-xs leading-relaxed text-slate-300 break-words"
+        className="rounded-lg border border-border bg-surface-muted/60 p-3 text-xs leading-relaxed text-ink break-words"
       >
         {triadDiagnosis}
       </p>

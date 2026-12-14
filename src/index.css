@@ -1,25 +1,39 @@
 @import "tailwindcss";
 
 @theme {
-  --color-kortex-bg: #0b0f17;
-  --color-kortex-surface: #111827;
-  --color-kortex-border: #1f2937;
-  --color-kortex-accent: #38bdf8;
-  --color-kortex-pass: #10b981;
-  --color-kortex-warn: #f59e0b;
-  --color-kortex-fail: #ef4444;
+  /* Terracotta light-only design tokens */
+  --color-canvas: #F3E9D8;
+  --color-surface: #FAF5EC;
+  --color-surface-muted: #EFE3CE;
+  --color-ink: #1F1915;
+  --color-ink-muted: #574C43;
+  --color-border: #DDD0BC;
+  --color-terracotta: #C56A3C;
+  --color-terracotta-hover: #A65329;
+
+  --color-status-ready-bg: #E6EFE8;
+  --color-status-ready-ink: #245233;
+  --color-status-risk-bg: #F9EBD6;
+  --color-status-risk-ink: #8A4B14;
+  --color-status-blocked-bg: #F6E0DC;
+  --color-status-blocked-ink: #8E2A1E;
+
+  --font-serif: "DM Serif Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--color-kortex-bg);
-    color: #f1f5f9;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
     overflow-x: hidden;
   }
 
   input[type='range'] {
-    accent-color: var(--color-kortex-accent);
+    accent-color: var(--color-terracotta);
   }
 }
 

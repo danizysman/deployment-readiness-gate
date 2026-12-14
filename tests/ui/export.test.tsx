@@ -42,9 +42,8 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     expect(screen.getByLabelText('Workflow scenario title')).toHaveValue(
       'Shared Silicon Spec Audit',
     );
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'CONDITIONAL_PILOT',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('AT RISK');
+    fireEvent.click(screen.getByTestId('chart-tab-tco'));
     expect(screen.getByTestId('tco-active-architecture-badge')).toHaveTextContent(
       '6 Teams · Shared Foundation',
     );
@@ -55,9 +54,7 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
 
     render(<App />);
 
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
     expect(screen.getByLabelText('Workflow scenario title')).toHaveValue(
       'Corporate Lending Credit Memo',
     );
@@ -152,6 +149,24 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     expect(copiedMd).toContain('kortexintelligence.com');
     expect(copyMdBtn).toHaveTextContent('Copied!');
 
+    // 2b. Header primary Copy Audit Markdown button
+    const headerCopyMdBtn = screen.getByTestId('header-copy-markdown-btn');
+    await act(async () => {
+      fireEvent.click(headerCopyMdBtn);
+      await Promise.resolve();
+    });
+
+    expect(writeTextMock).toHaveBeenCalledTimes(3);
+    expect(String(writeTextMock.mock.calls[2]?.[0] ?? '')).toContain(
+      '# Executive Capital-Gate Brief: The Resume Screening Trap',
+    );
+    expect(headerCopyMdBtn).toHaveTextContent('Copied!');
+
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(headerCopyMdBtn).toHaveTextContent('Copy Audit Markdown');
+
     // 3. Download .md Brief
     fireEvent.click(screen.getByTestId('download-markdown-brief-btn'));
     expect(createObjectUrlMock).toHaveBeenCalledTimes(1);
@@ -193,21 +208,25 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     const reviewerInput = screen.getByLabelText('Reviewer Count (c) value');
     fireEvent.change(reviewerInput, { target: { value: '0' } });
 
-    const bridgedCard = screen.getByTestId('queue-summary-AI_BRIDGED');
-    expect(bridgedCard).toHaveTextContent('∞');
-    expect(bridgedCard).not.toHaveTextContent('Infinity');
+    const bridgedCycle = screen.getByTestId('ai-bridged-cycle-time');
+    expect(bridgedCycle).toHaveTextContent('∞');
+    expect(bridgedCycle).not.toHaveTextContent('Infinity');
 
-    const gate2 = screen.getByTestId('gate-item-G2_WORKFLOW_DEPENDENCIES');
-    expect(gate2).toHaveTextContent('rho = ∞');
-    expect(gate2).not.toContainHTML('Infinity');
+    fireEvent.click(screen.getByTestId('gate-pill-G2_WORKFLOW_DEPENDENCIES'));
+    const gate2Panel = screen.getByTestId('gate-detail-panel');
+    expect(gate2Panel).toHaveTextContent('rho = ∞');
+    expect(gate2Panel).not.toContainHTML('Infinity');
 
     const rootWrapper = document.querySelector('.overflow-x-hidden');
     expect(rootWrapper).not.toBeNull();
 
-    const chartSvgs = document.querySelectorAll('svg[role="img"][viewBox]');
-    expect(chartSvgs.length).toBe(3);
-    for (const svg of chartSvgs) {
-      expect(svg).toHaveClass('w-full', 'h-auto');
+    for (const tabId of ['chart-tab-waterfall', 'chart-tab-tco', 'chart-tab-triad'] as const) {
+      fireEvent.click(screen.getByTestId(tabId));
+      const chartSvgs = document.querySelectorAll('svg[role="img"][viewBox]');
+      expect(chartSvgs.length).toBe(1);
+      for (const svg of chartSvgs) {
+        expect(svg).toHaveClass('w-full', 'h-auto');
+      }
     }
   });
 
@@ -219,9 +238,7 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     const reviewerInput = screen.getByLabelText('Reviewer Count (c) value');
     fireEvent.change(reviewerInput, { target: { value: '' } });
     expect(reviewerInput).toHaveValue(null);
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
     fireEvent.blur(reviewerInput);
     expect(reviewerInput).toHaveValue(5);
 

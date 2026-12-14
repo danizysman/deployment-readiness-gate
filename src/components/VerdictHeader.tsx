@@ -1,10 +1,23 @@
-import { AlertOctagon, AlertTriangle, CheckCircle2, Gauge } from 'lucide-react';
-import { normalizeDisplayZero, safeNonNeg } from '../engine/math.ts';
-import type { ReadinessReport, StateQueueMetrics } from '../types/readiness.ts';
-import { sanitizePlainText } from '../utils/sanitize.ts';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Gauge,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { safeNonNeg } from '../engine/math.ts';
+import type { ReadinessReport, WorkflowInput } from '../types/readiness.ts';
+import { copyToClipboard } from '../utils/clipboard.ts';
+import { generateExecutiveBriefMarkdown } from '../utils/exportBrief.ts';
 
 interface VerdictHeaderProps {
+  input: WorkflowInput;
   report: ReadinessReport;
+  isDrawerOpen?: boolean;
+  onToggleDrawer?: () => void;
 }
 
 const VERDICT_META: Record<
@@ -13,249 +26,183 @@ const VERDICT_META: Record<
     label: string;
     description: string;
     badgeClass: string;
-    borderClass: string;
   }
 > = {
   APPROVED_FOR_CAPITAL: {
-    label: 'APPROVED_FOR_CAPITAL',
-    description: 'All 6 sequential gates pass with stabilized downstream review and positive net economics.',
-    badgeClass: 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass',
-    borderClass: 'border-kortex-pass/30',
+    label: 'READY',
+    description:
+      'All 6 sequential gates pass with stabilized downstream review and positive net economics.',
+    badgeClass:
+      'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink',
   },
   CONDITIONAL_PILOT: {
-    label: 'CONDITIONAL_PILOT',
-    description: 'Zero hard disqualifiers, but active operational warnings require gated mitigation.',
-    badgeClass: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
-    borderClass: 'border-kortex-warn/30',
+    label: 'AT RISK',
+    description:
+      'Zero hard disqualifiers, but active operational warnings require gated mitigation.',
+    badgeClass:
+      'border-status-risk-ink/25 bg-status-risk-bg text-status-risk-ink',
   },
   CAPITAL_HOLD: {
-    label: 'CAPITAL_HOLD',
-    description: 'Sequential circuit breaker tripped. Resolve disqualifying bottleneck before capital release.',
-    badgeClass: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
-    borderClass: 'border-kortex-fail/40',
+    label: 'BLOCKED',
+    description:
+      'Sequential circuit breaker tripped. Resolve disqualifying bottleneck before capital release.',
+    badgeClass:
+      'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
   },
 };
 
 function VerdictIcon({ verdict }: { verdict: ReadinessReport['overallVerdict'] }) {
   if (verdict === 'APPROVED_FOR_CAPITAL') {
-    return <CheckCircle2 className="h-5 w-5 text-kortex-pass shrink-0" aria-hidden="true" />;
+    return <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
   }
   if (verdict === 'CONDITIONAL_PILOT') {
-    return <AlertTriangle className="h-5 w-5 text-kortex-warn shrink-0" aria-hidden="true" />;
+    return <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
   }
-  return <AlertOctagon className="h-5 w-5 text-kortex-fail shrink-0" aria-hidden="true" />;
-}
-
-function formatUtilization(rho: number): string {
-  if (!Number.isFinite(rho)) {
-    return '∞';
-  }
-  return rho.toFixed(3);
-}
-
-function formatHours(hours: number, decimals: number): string {
-  if (!Number.isFinite(hours)) {
-    return '∞';
-  }
-  return `${safeNonNeg(hours).toFixed(decimals)}h`;
-}
-
-function formatCycleGainBadge(gainPct: number, gainLabel: string): string {
-  if (!Number.isFinite(gainPct) || Math.abs(gainPct) < 0.5) {
-    return `0% ${gainLabel}`;
-  }
-  if (gainPct > 0) {
-    return `-${gainPct.toFixed(0)}% ${gainLabel}`;
-  }
-  return `+${Math.abs(gainPct).toFixed(0)}% ${gainLabel}`;
-}
-
-function utilizationTone(metrics: StateQueueMetrics): string {
-  if (metrics.isUnstable) {
-    return 'text-kortex-fail';
-  }
-  if (metrics.utilization >= 0.8) {
-    return 'text-kortex-warn';
-  }
-  return 'text-kortex-pass';
+  return <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
 }
 
 /**
- * Displays the overall capital verdict, passed gate counter, halt callout, and 3-state queuing summary.
+ * Slim 56px sticky top bar displaying Kortex Intelligence branding, readiness verdict badge,
+ * X / 6 Gates counter, AI-Bridged cycle time, and primary Markdown export action.
  */
-export function VerdictHeader({ report }: VerdictHeaderProps) {
+export function VerdictHeader({
+  input,
+  report,
+  isDrawerOpen,
+  onToggleDrawer,
+}: VerdictHeaderProps) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
   const meta = VERDICT_META[report.overallVerdict];
-  const failedGate = report.firstFailedGate
-    ? report.gates.find((gate) => gate.id === report.firstFailedGate)
-    : undefined;
+  const bridgedIsStable =
+    !report.aiBridged.isUnstable && Number.isFinite(report.aiBridged.totalCycleHours);
+  const bridgedCycleLabel = bridgedIsStable
+    ? `${safeNonNeg(report.aiBridged.totalCycleHours).toFixed(1)}h`
+    : '∞';
 
-  const netValueNormalized = normalizeDisplayZero(
-    report.risk.weeklyNetEconomicValue,
-    0,
-  );
-  const netValueFinite = Number.isFinite(report.risk.weeklyNetEconomicValue);
-
-  const states: Array<{
-    title: string;
-    subtitle: string;
-    metrics: StateQueueMetrics;
-    gainPct?: number;
-    gainLabel?: string;
-  }> = [
-    {
-      title: 'Baseline',
-      subtitle: 'Current manual workflow',
-      metrics: report.baseline,
-    },
-    {
-      title: 'AI-Naive',
-      subtitle: 'Drafting speed only (batch + cross-check intact)',
-      metrics: report.aiNaive,
-      gainPct: report.naiveVsBaselineCycleGainPct,
-      gainLabel: 'vs Baseline',
-    },
-    {
-      title: 'AI-Bridged',
-      subtitle: 'Provenance + rolling review + safe routing',
-      metrics: report.aiBridged,
-      gainPct: report.bridgedVsNaiveCycleGainPct,
-      gainLabel: 'vs AI-Naive',
-    },
-  ];
+  async function handleCopyMarkdown() {
+    const markdown = generateExecutiveBriefMarkdown(input, report);
+    const didCopy = await copyToClipboard(markdown);
+    if (didCopy) {
+      setCopied(true);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, 2000);
+    }
+  }
 
   return (
-    <section
+    <header
       aria-label="Executive Readiness Verdict"
-      className={`rounded-xl border bg-kortex-surface p-4 sm:p-5 space-y-4 ${meta.borderClass}`}
+      data-testid="verdict-header"
+      className="sticky top-0 z-40 h-14 border-b border-border bg-surface/95 backdrop-blur print:static print:border-slate-300 print:bg-white"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              data-testid="overall-verdict-badge"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide ${meta.badgeClass}`}
-            >
-              <VerdictIcon verdict={report.overallVerdict} />
-              <span>{meta.label}</span>
-            </span>
-
-            <span
-              data-testid="passed-gate-counter"
-              className="inline-flex items-center gap-1.5 rounded-full border border-kortex-border bg-kortex-bg px-3 py-1 text-xs font-semibold text-slate-200"
-            >
-              <Gauge className="h-3.5 w-3.5 text-kortex-accent shrink-0" aria-hidden="true" />
-              <span>{report.passedGateCount} / 6 Gates Passed</span>
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2 shrink-0">
+            <img
+              src="/logo.svg"
+              alt=""
+              width={28}
+              height={28}
+              aria-hidden="true"
+              className="h-7 w-7 shrink-0"
+            />
+            <span className="hidden md:inline font-serif text-sm tracking-tight text-ink whitespace-nowrap">
+              Kortex Intelligence
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-slate-300 break-words">
-            {meta.description}
-          </p>
-        </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-4 shrink-0 rounded-lg border border-kortex-border bg-kortex-bg/70 px-3 py-2 text-xs">
-          <div className="min-w-0">
-            <div className="text-[11px] text-slate-400">Net Weekly Value</div>
-            <div
-              className={`font-semibold tabular-nums ${
-                netValueNormalized > 0 ? 'text-kortex-pass' : 'text-kortex-fail'
-              }`}
-            >
-              {netValueFinite
-                ? `${netValueNormalized < 0 ? '-' : '+'}$${Math.abs(
-                    netValueNormalized,
-                  ).toLocaleString(undefined, {
-                    maximumFractionDigits: 0,
-                  })}/wk`
-                : 'Overflow'}
-            </div>
-          </div>
-          <div className="min-w-0 sm:border-l sm:border-kortex-border sm:pl-4">
-            <div className="text-[11px] text-slate-400">Max FP Ceiling</div>
-            <div className="font-semibold text-slate-100 tabular-nums">
-              {(report.risk.maxTolerableFpRate * 100).toFixed(2)}%
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {failedGate ? (
-        <div
-          role="alert"
-          data-testid="first-failed-gate-callout"
-          className="rounded-lg border border-kortex-fail/40 bg-kortex-fail/10 p-3 text-xs space-y-1"
-        >
-          <div className="font-semibold text-kortex-fail break-words">
-            Halted at {failedGate.id} — {failedGate.name}
-          </div>
-          <p className="text-red-100 break-words">
-            {sanitizePlainText(
-              failedGate.disqualifierReason ?? failedGate.headline,
-              500,
-            )}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {states.map(({ title, subtitle, metrics, gainPct, gainLabel }) => (
-          <div
-            key={metrics.label}
-            data-testid={`queue-summary-${metrics.label}`}
-            className={`min-w-0 rounded-lg border p-3.5 space-y-2 ${
-              metrics.label === 'AI_BRIDGED'
-                ? 'border-kortex-accent/40 bg-kortex-bg'
-                : 'border-kortex-border bg-kortex-bg/70'
-            }`}
+          <span
+            data-testid="overall-verdict-badge"
+            title={meta.description}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 sm:px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide whitespace-nowrap shrink-0 ${meta.badgeClass}`}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-white">{title}</h2>
-                <p className="text-[11px] text-slate-400 break-words">{subtitle}</p>
-              </div>
-              {gainPct !== undefined && gainLabel ? (
-                <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 tabular-nums">
-                  {formatCycleGainBadge(gainPct, gainLabel)}
-                </span>
-              ) : null}
-            </div>
+            <VerdictIcon verdict={report.overallVerdict} />
+            <span>{meta.label}</span>
+          </span>
+        </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-kortex-border/70">
-              <div className="min-w-0">
-                <div className="text-[11px] text-slate-400">Utilization (ρ)</div>
-                <div className={`text-base font-bold tabular-nums ${utilizationTone(metrics)}`}>
-                  {formatUtilization(metrics.utilization)}
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-slate-400">Cycle Time</div>
-                {metrics.isUnstable ? (
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-bold text-kortex-fail break-words">
-                      UNBOUNDED (ρ ≥ 1.0)
-                    </div>
-                    <div className="text-[11px] font-medium text-red-300 tabular-nums">
-                      +{safeNonNeg(metrics.weeklyBacklogDelta).toFixed(1)} items/wk backlog
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-base font-bold text-white tabular-nums">
-                    {formatHours(metrics.totalCycleHours, 1)}
-                  </div>
-                )}
-              </div>
-            </div>
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <span
+            data-testid="passed-gate-counter"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-canvas px-2 sm:px-2.5 py-0.5 font-mono text-[11px] font-medium text-ink tabular-nums whitespace-nowrap shrink-0"
+          >
+            <Gauge
+              className="hidden sm:inline h-3.5 w-3.5 text-terracotta-hover shrink-0"
+              aria-hidden="true"
+            />
+            <span>{report.passedGateCount} / 6 Gates</span>
+          </span>
 
-            {!metrics.isUnstable ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400 tabular-nums">
-                <span>Prep {formatHours(metrics.prepHours, 2)}</span>
-                <span>Batch {formatHours(metrics.batchWaitHours, 1)}</span>
-                <span>Queue {formatHours(metrics.queueWaitHours, 1)}</span>
-                <span>Verify {formatHours(metrics.effectiveReviewHours, 2)}</span>
-              </div>
-            ) : null}
+          <div
+            data-testid="ai-bridged-cycle-time"
+            title={
+              bridgedIsStable
+                ? `AI-Bridged total cycle time: ${bridgedCycleLabel} (utilization ρ = ${report.aiBridged.utilization.toFixed(3)})`
+                : 'AI-Bridged queue is unstable (ρ ≥ 1.0)'
+            }
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted/70 px-2 sm:px-2.5 py-0.5 font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0"
+          >
+            <span className="hidden lg:inline text-ink-muted">AI-Bridged</span>
+            <span
+              className={
+                bridgedIsStable
+                  ? 'font-semibold text-ink'
+                  : 'font-semibold text-status-blocked-ink'
+              }
+            >
+              {bridgedCycleLabel}
+            </span>
           </div>
-        ))}
+        </div>
+
+        <div className="no-print flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onToggleDrawer ? (
+            <button
+              type="button"
+              data-testid="drawer-toggle-btn"
+              aria-expanded={Boolean(isDrawerOpen)}
+              aria-label={isDrawerOpen ? 'Hide configuration' : 'Show configuration'}
+              onClick={onToggleDrawer}
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas px-2.5 font-sans text-xs font-medium text-ink hover:border-terracotta-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Configure</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            data-testid="header-copy-markdown-btn"
+            onClick={() => void handleCopyMarkdown()}
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-terracotta-hover px-2.5 sm:px-3 font-sans text-xs font-semibold text-surface hover:bg-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {copied ? 'Copied!' : 'Copy Audit Markdown'}
+            </span>
+            <span className="sm:hidden">{copied ? 'Copied!' : 'Copy MD'}</span>
+          </button>
+        </div>
       </div>
-    </section>
+    </header>
   );
 }
