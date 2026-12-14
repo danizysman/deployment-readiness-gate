@@ -4,14 +4,17 @@ import { WORKFLOW_PRESETS } from '../data/presets.ts';
 interface StepChooseScenarioProps {
   activePresetId: string;
   onSelectScenario: (presetId: string) => void;
+  onNextStep: () => void;
 }
 
 /**
- * Step 1: Chaperone introduction and 4 large clickable scenario cards (2x2 desktop, 1-col mobile).
+ * Step 1: Chaperone introduction, 4 selectable scenario cards (2x2 desktop, 1-col mobile),
+ * and a primary CTA to advance to Step 2.
  */
 export function StepChooseScenario({
   activePresetId,
   onSelectScenario,
+  onNextStep,
 }: StepChooseScenarioProps) {
   return (
     <section
@@ -23,9 +26,9 @@ export function StepChooseScenario({
         <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta-hover">
           STEP 1 OF 5 · CHOOSE A SCENARIO
         </p>
-        <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-ink">
+        <h2 className="font-serif text-2xl sm:text-3xl leading-tight text-ink">
           Start with a real AI workflow bottleneck
-        </h1>
+        </h2>
         <p
           data-testid="chaperone-step-1"
           className="text-sm leading-relaxed text-ink-muted max-w-3xl"
@@ -55,12 +58,15 @@ export function StepChooseScenario({
             >
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink group-hover:text-terracotta-hover transition-colors">
+                  <h3 className="font-serif text-lg sm:text-xl leading-snug text-ink group-hover:text-terracotta-hover transition-colors">
                     {preset.name}
-                  </h2>
+                  </h3>
                   {isSelected ? (
-                    <span className="inline-flex shrink-0 items-center rounded-full border border-terracotta/30 bg-terracotta/12 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-terracotta-hover">
-                      Selected
+                    <span
+                      data-testid={`scenario-selected-badge-${preset.id}`}
+                      className="inline-flex shrink-0 items-center rounded-full border border-terracotta/30 bg-terracotta/12 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-terracotta-hover"
+                    >
+                      SELECTED
                     </span>
                   ) : null}
                 </div>
@@ -88,14 +94,32 @@ export function StepChooseScenario({
                   </span>
                 </div>
 
-                <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-terracotta-hover group-hover:translate-x-0.5 transition-transform">
-                  <span>Configure Workload</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span
+                  data-testid={`scenario-card-status-${preset.id}`}
+                  className={`font-sans text-xs ${
+                    isSelected
+                      ? 'font-semibold text-terracotta-hover'
+                      : 'font-medium text-ink-muted'
+                  }`}
+                >
+                  {isSelected ? 'Selected' : 'Click to select'}
                 </span>
               </div>
             </button>
           );
         })}
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          data-testid="continue-to-workload-btn"
+          onClick={onNextStep}
+          className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm font-semibold text-surface hover:bg-terracotta-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer"
+        >
+          <span>Continue to Workload</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
       </div>
     </section>
   );
