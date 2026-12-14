@@ -2,6 +2,7 @@ import { CheckCircle2, Sparkles, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { GateStatus, ReadinessReport, WorkflowInput } from '../types/readiness.ts';
 import { buildRemediationPlan } from '../utils/remediationPlan.ts';
+import { VERDICT_META, VerdictBadge } from './VerdictBadge.tsx';
 
 interface RemediationCardProps {
   input: WorkflowInput;
@@ -17,15 +18,9 @@ const SEVERITY_BADGE_CLASS: Record<Exclude<GateStatus, 'PASS'>, string> = {
     'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink',
 };
 
-const PROJECTED_VERDICT_LABEL: Record<ReadinessReport['overallVerdict'], string> = {
-  APPROVED_FOR_CAPITAL: 'READY',
-  CONDITIONAL_PILOT: 'AT RISK',
-  CAPITAL_HOLD: 'BLOCKED',
-};
-
 /**
- * Act 4 deterministic remediation card presenting 1-3 ranked fixes with concrete
- * before -> after lever changes, a one-click "Test This Fix Live" action, and Undo/Restore.
+ * Deterministic remediation card presenting 1-3 ranked fixes with concrete
+ * before -> after lever changes, a live verdict badge, "Test This Fix Live", and Undo/Restore.
  */
 export function RemediationCard({
   input,
@@ -38,27 +33,31 @@ export function RemediationCard({
 
   return (
     <section
-      aria-label="Step 4: How to Fix It"
+      aria-label="Ranked Remediation Plan"
       data-testid="remediation-card"
-      className="print-surface rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-4"
+      className="print-surface rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-4"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
-            STEP 4 OF 4 · HOW TO FIX IT
-          </p>
           <h2 className="font-serif text-lg sm:text-xl leading-snug text-ink">
             {plan.kind === 'remediation'
-              ? 'Here is the exact sequence of changes to get this system production-ready:'
-              : 'Your setup clears all 6 gates—here is your production headroom checklist:'}
+              ? 'Ranked fixes to get this system production-ready:'
+              : 'All 6 gates clear. Production headroom checklist:'}
           </h2>
         </div>
 
-        <span className="font-mono text-[11px] font-medium text-ink-muted shrink-0 tabular-nums">
-          {plan.kind === 'remediation'
-            ? `${plan.steps.length} ${plan.steps.length === 1 ? 'ranked fix' : 'ranked fixes'}`
-            : `${report.passedGateCount} / 6 gates ready`}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <VerdictBadge
+            verdict={report.overallVerdict}
+            testId="remediation-live-verdict-badge"
+          />
+          <span
+            data-testid="remediation-gate-count"
+            className="font-mono text-xs font-medium text-ink-muted tabular-nums"
+          >
+            {report.passedGateCount} / 6 gates
+          </span>
+        </div>
       </div>
 
       {canUndo ? (
@@ -71,8 +70,8 @@ export function RemediationCard({
             <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <span className="font-medium leading-relaxed break-words">
               {report.overallVerdict === 'APPROVED_FOR_CAPITAL'
-                ? 'Applied recommended changes — watch Step 2 flip to READY (6 / 6 gates cleared).'
-                : `Applied recommended changes — Step 2 updated to ${PROJECTED_VERDICT_LABEL[report.overallVerdict]} (${report.passedGateCount} / 6 gates cleared).`}
+                ? 'Applied recommended changes: live verdict flipped to READY (6 / 6 gates cleared).'
+                : `Applied recommended changes: live verdict updated to ${VERDICT_META[report.overallVerdict].label} (${report.passedGateCount} / 6 gates cleared).`}
             </span>
           </div>
           <button
@@ -143,7 +142,7 @@ export function RemediationCard({
             <div className="text-xs text-ink-muted">
               Projected outcome:{' '}
               <span className="font-mono font-semibold text-ink">
-                {PROJECTED_VERDICT_LABEL[plan.projectedVerdict]} ({plan.projectedPassedGateCount} / 6 gates)
+                {VERDICT_META[plan.projectedVerdict].label} ({plan.projectedPassedGateCount} / 6 gates)
               </span>
             </div>
 

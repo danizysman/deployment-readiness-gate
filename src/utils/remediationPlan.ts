@@ -539,8 +539,8 @@ function buildHeadroomChecklist(
     ? `+${additionalWeeklyVolumeCapacity.toFixed(1)} items/wk headroom`
     : 'Unbounded queue headroom';
   const volumeNote = Number.isFinite(maxSafeArrivalRatePerWeek)
-    ? `Current ${Math.round(currentArrival)}/wk can grow to ${maxSafeArrivalRatePerWeek.toFixed(1)}/wk before hitting the 80% utilization ceiling (ρ=${formatRho(report.aiBridged.utilization)}).`
-    : 'Zero human-queue review load per item keeps utilization at ρ=0.00.';
+    ? `Current ${Math.round(currentArrival)}/wk can grow to ${maxSafeArrivalRatePerWeek.toFixed(1)}/wk before hitting the 80% utilization ceiling (utilization ${formatRho(report.aiBridged.utilization)}).`
+    : 'Zero human-queue review load per item keeps utilization at 0.00.';
 
   const fpItem: HeadroomCheckItem =
     autoRouteShare > 0
@@ -575,7 +575,7 @@ function buildHeadroomChecklist(
   return {
     kind: 'headroom',
     headline:
-      'All 6 sequential gates pass — track these headroom ceilings as real-world volume scales:',
+      'All 6 sequential gates pass. Track these headroom ceilings as real-world volume scales:',
     checklist,
     additionalWeeklyVolumeCapacity,
     maxSafeArrivalRatePerWeek,
@@ -630,7 +630,7 @@ export function buildRemediationPlan(
       severity: fallbackGate.status === 'DISQUALIFIED' ? 'DISQUALIFIED' : 'WARN',
       title: `Resolve ${fallbackGate.name}`,
       action: fallbackGate.remediationAction,
-      leverChange: 'Review gate controls in Step 2',
+      leverChange: 'Review gate controls in Step 2 assumptions',
       expectedImpact: 'Addresses the primary bottleneck holding back launch clearance.',
       patch: {},
     };

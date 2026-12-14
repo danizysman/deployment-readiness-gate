@@ -4,6 +4,7 @@ export interface WorkflowPreset {
   id: string;
   name: string;
   subtitle: string;
+  story: string;
   input: WorkflowInput;
 }
 
@@ -12,6 +13,8 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
     id: 'lending-memo',
     name: 'Corporate Lending Credit Memo',
     subtitle: 'Drafting faster swamps credit reviewers unless inline citations cut file cross-checking.',
+    story:
+      'Commercial credit teams use AI to draft 40 underwriting memos a week, cutting initial prep from 34 hours down to 30 minutes. Without inline citations, senior officers still open raw source binders for every claim, leaving human review queues overloaded. Provenance links and rolling handoffs bring total cycle time down to 4.1 hours.',
     input: {
       title: 'Corporate Lending Credit Memo',
       presetId: 'lending-memo',
@@ -68,6 +71,8 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
     id: 'semi-manual',
     name: 'Semiconductor Reference Manual',
     subtitle: '50-section batch handoffs stall for 85h until rolling section review removes wait lag.',
+    story:
+      'Hardware engineering teams draft 25 specification sections per week across a 1,000-page silicon datasheet. Holding sections in 50-unit monolithic batches before review leaves reviewers idle then flooded, causing 85.2 hours of wait lag. Switching to rolling unit review keeps utilization safe and slashes cycle time below 2 hours.',
     input: {
       title: 'Semiconductor 1,000-Page Reference Manual',
       presetId: 'semi-manual',
@@ -124,6 +129,8 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
     id: 'resume-trap',
     name: 'The Resume Screening Trap',
     subtitle: 'Faster AI shortlisting floods fixed hiring-manager interview capacity with backlog.',
+    story:
+      'Talent teams use AI to shortlist 36 candidates per week in minutes instead of 1.5 hours each. Because four hiring managers only have 15 review hours per week, utilization hits 120% and 6 candidates pile up in an unbounded queue every week. Missing shadow-AI controls and an unbacked capacity plan keep this rollout blocked.',
     input: {
       title: 'The Resume Screening Trap',
       presetId: 'resume-trap',
@@ -180,6 +187,8 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
     id: 'compliance-triage',
     name: 'Compliance & Billing Anomaly Triage',
     subtitle: 'High-volume auto-routing stays profitable only under a 0.47% false-positive cap.',
+    story:
+      'Risk teams process 800 billing anomalies per week by auto-routing 55% of low-risk alerts straight through. That keeps human reviewers at 43% utilization, provided false positives stay below the 0.47% economic break-even ceiling. Pushing error rates above that cap turns automation savings into net weekly losses.',
     input: {
       title: 'Compliance & Billing Anomaly Triage',
       presetId: 'compliance-triage',
@@ -235,6 +244,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPreset[] = [
 ];
 
 export const DEFAULT_PRESET_ID = 'lending-memo';
+export const INITIAL_WIZARD_PRESET_ID = 'resume-trap';
 
 /**
  * Looks up a calibrated workflow preset by its identifier.
