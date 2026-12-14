@@ -1,8 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CycleWaterfallChart } from './components/charts/CycleWaterfallChart.tsx';
-import { TcoScalingChart } from './components/charts/TcoScalingChart.tsx';
-import { TriadMatrixCard } from './components/charts/TriadMatrixCard.tsx';
+import { DiagnosticChartStage } from './components/charts/DiagnosticChartStage.tsx';
 import { ExportToolbar } from './components/ExportToolbar.tsx';
 import { GateAccordion } from './components/GateAccordion.tsx';
 import { PresetBar } from './components/PresetBar.tsx';
@@ -195,24 +193,6 @@ export function App() {
           ) : null}
 
           <div className="min-w-0 flex-1 space-y-5">
-            <ExportToolbar input={input} report={report} />
-
-            <section
-              aria-label="Queuing and TCO Visual Diagnostics"
-              className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch"
-            >
-              <div className="xl:col-span-6 min-w-0">
-                <CycleWaterfallChart report={report} />
-              </div>
-              <div className="xl:col-span-6 min-w-0">
-                <TcoScalingChart
-                  report={report}
-                  targetTeamCount={input.targetTeamCount}
-                  usesSharedSkillFoundation={input.usesSharedSkillFoundation}
-                />
-              </div>
-            </section>
-
             <GateAccordion
               key={`${input.presetId}-${resetEpoch}`}
               gates={report.gates}
@@ -222,13 +202,9 @@ export function App() {
               onChange={handleUpdateInput}
             />
 
-            <TriadMatrixCard
-              techScore={input.triadTechScore}
-              govScore={input.triadGovScore}
-              orgScore={input.triadOrgScore}
-              triadTrap={report.triadTrap}
-              triadDiagnosis={report.triadDiagnosis}
-            />
+            <DiagnosticChartStage input={input} report={report} />
+
+            <ExportToolbar input={input} report={report} />
           </div>
         </div>
       </main>

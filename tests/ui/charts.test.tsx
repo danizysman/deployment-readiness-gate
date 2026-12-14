@@ -274,24 +274,29 @@ describe('SVG Visualization Components', () => {
     }
   });
 
-  it('wires all three charts live inside App across preset switches and slider edits', () => {
+  it('wires all three charts live inside App across tab switches, preset switches, and slider edits', () => {
     render(<App />);
 
-    const waterfallCard = screen.getByTestId('cycle-waterfall-chart');
-    const tcoCard = screen.getByTestId('tco-scaling-chart');
-    const triadCard = screen.getByTestId('triad-matrix-card');
+    const waterfallTab = screen.getByTestId('chart-tab-waterfall');
+    const tcoTab = screen.getByTestId('chart-tab-tco');
+    const triadTab = screen.getByTestId('chart-tab-triad');
 
-    assertFiniteSvgGeometry(waterfallCard);
-    assertFiniteSvgGeometry(tcoCard);
-    assertFiniteSvgGeometry(triadCard);
+    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('cycle-waterfall-chart')).toBeInTheDocument();
+    expect(screen.queryByTestId('tco-scaling-chart')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('triad-matrix-card')).not.toBeInTheDocument();
+    assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
 
     fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
-    assertFiniteSvgGeometry(waterfallCard);
-    assertFiniteSvgGeometry(tcoCard);
-    assertFiniteSvgGeometry(triadCard);
+    assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
     expect(screen.getByTestId('waterfall-unstable-badges')).toHaveTextContent(
       'UNBOUNDED QUEUE (ρ ≥ 1.0)',
     );
+
+    fireEvent.click(triadTab);
+    expect(triadTab).toHaveAttribute('aria-selected', 'true');
+    const triadCard = screen.getByTestId('triad-matrix-card');
+    assertFiniteSvgGeometry(triadCard);
     expect(screen.getByTestId('triad-matrix-trap-badge')).toHaveTextContent(
       'MANUAL_HANDOFF_BOTTLENECK',
     );
@@ -304,9 +309,10 @@ describe('SVG Visualization Components', () => {
     assertFiniteSvgGeometry(triadCard);
 
     fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
-    assertFiniteSvgGeometry(waterfallCard);
+    fireEvent.click(tcoTab);
+    expect(tcoTab).toHaveAttribute('aria-selected', 'true');
+    const tcoCard = screen.getByTestId('tco-scaling-chart');
     assertFiniteSvgGeometry(tcoCard);
-    assertFiniteSvgGeometry(triadCard);
     expect(screen.getByTestId('tco-breakeven-badge')).toHaveTextContent(
       'Team 2 Break-Even: +$76k / 43.2% savings',
     );

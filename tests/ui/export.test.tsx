@@ -43,6 +43,7 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
       'Shared Silicon Spec Audit',
     );
     expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('AT RISK');
+    fireEvent.click(screen.getByTestId('chart-tab-tco'));
     expect(screen.getByTestId('tco-active-architecture-badge')).toHaveTextContent(
       '6 Teams · Shared Foundation',
     );
@@ -211,17 +212,21 @@ describe('Slice 4: URL Hydration, ExportToolbar & Sanitized Print View', () => {
     expect(bridgedCycle).toHaveTextContent('∞');
     expect(bridgedCycle).not.toHaveTextContent('Infinity');
 
-    const gate2 = screen.getByTestId('gate-item-G2_WORKFLOW_DEPENDENCIES');
-    expect(gate2).toHaveTextContent('rho = ∞');
-    expect(gate2).not.toContainHTML('Infinity');
+    fireEvent.click(screen.getByTestId('gate-pill-G2_WORKFLOW_DEPENDENCIES'));
+    const gate2Panel = screen.getByTestId('gate-detail-panel');
+    expect(gate2Panel).toHaveTextContent('rho = ∞');
+    expect(gate2Panel).not.toContainHTML('Infinity');
 
     const rootWrapper = document.querySelector('.overflow-x-hidden');
     expect(rootWrapper).not.toBeNull();
 
-    const chartSvgs = document.querySelectorAll('svg[role="img"][viewBox]');
-    expect(chartSvgs.length).toBe(3);
-    for (const svg of chartSvgs) {
-      expect(svg).toHaveClass('w-full', 'h-auto');
+    for (const tabId of ['chart-tab-waterfall', 'chart-tab-tco', 'chart-tab-triad'] as const) {
+      fireEvent.click(screen.getByTestId(tabId));
+      const chartSvgs = document.querySelectorAll('svg[role="img"][viewBox]');
+      expect(chartSvgs.length).toBe(1);
+      for (const svg of chartSvgs) {
+        expect(svg).toHaveClass('w-full', 'h-auto');
+      }
     }
   });
 

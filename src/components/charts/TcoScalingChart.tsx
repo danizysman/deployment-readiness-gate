@@ -4,6 +4,7 @@ interface TcoScalingChartProps {
   report: ReadinessReport;
   targetTeamCount: number;
   usesSharedSkillFoundation: boolean;
+  embedded?: boolean;
 }
 
 const VIEWBOX_WIDTH = 540;
@@ -83,6 +84,7 @@ export function TcoScalingChart({
   report,
   targetTeamCount,
   usesSharedSkillFoundation,
+  embedded = false,
 }: TcoScalingChartProps) {
   const curve = report.tcoCurve;
   const minTeams = curve[0]?.teams ?? 1;
@@ -171,28 +173,32 @@ export function TcoScalingChart({
         ? 'start'
         : 'middle';
 
+  const containerClass = embedded
+    ? 'min-w-0 space-y-3'
+    : 'min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-3';
+
   return (
     <section
       aria-label="Multi-Team TCO Scaling Chart"
       data-testid="tco-scaling-chart"
-      className="min-w-0 rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-3"
+      className={containerClass}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-white">
+          <h2 className="font-serif text-base text-ink">
             Year-1 Multi-Team TCO Scaling
           </h2>
-          <p className="text-xs text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             Bespoke per-team builds vs. Shared SKILL.md / MCP Core across 1–10 teams.
           </p>
         </div>
 
         <span
           data-testid="tco-active-architecture-badge"
-          className={`inline-flex shrink-0 self-start items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+          className={`inline-flex shrink-0 self-start items-center rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold ${
             usesSharedSkillFoundation
-              ? 'border-kortex-pass/40 bg-kortex-pass/15 text-kortex-pass'
-              : 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail'
+              ? 'border-status-ready-ink/25 bg-status-ready-bg text-status-ready-ink'
+              : 'border-status-blocked-ink/25 bg-status-blocked-bg text-status-blocked-ink'
           }`}
         >
           {safeTeamCount} {safeTeamCount === 1 ? 'Team' : 'Teams'} ·{' '}
@@ -200,11 +206,11 @@ export function TcoScalingChart({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
         {breakEvenPoint ? (
           <span
             data-testid="tco-breakeven-badge"
-            className="inline-flex items-center gap-1.5 rounded-md border border-kortex-accent/40 bg-kortex-accent/10 px-2.5 py-1 font-semibold text-kortex-accent"
+            className="inline-flex items-center gap-1.5 rounded-md border border-terracotta/40 bg-terracotta/15 px-2.5 py-1 font-semibold text-terracotta-hover"
           >
             Team {breakEvenPoint.teams} Break-Even: +
             {formatCurrencyCompact(breakEvenPoint.netSavings)} /{' '}
@@ -215,14 +221,14 @@ export function TcoScalingChart({
         {lastPoint ? (
           <span
             data-testid="tco-scale-savings-badge"
-            className="inline-flex items-center gap-1.5 rounded-md border border-kortex-pass/30 bg-kortex-pass/10 px-2.5 py-1 font-semibold text-kortex-pass"
+            className="inline-flex items-center gap-1.5 rounded-md border border-status-ready-ink/25 bg-status-ready-bg px-2.5 py-1 font-semibold text-status-ready-ink"
           >
             Team {lastPoint.teams}: {lastPoint.savingsPct.toFixed(1)}% savings
           </span>
         ) : null}
       </div>
 
-      <div className="w-full overflow-hidden rounded-lg border border-kortex-border bg-kortex-bg/60 p-2">
+      <div className="w-full overflow-hidden rounded-lg border border-border bg-canvas/60 p-2">
         <svg
           viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           className="w-full h-auto block"
@@ -238,7 +244,7 @@ export function TcoScalingChart({
                   y1={y}
                   x2={PLOT_RIGHT}
                   y2={y}
-                  stroke="#1f2937"
+                  stroke="#DDD0BC"
                   strokeWidth={1}
                   strokeDasharray={tick === 0 ? undefined : '3 3'}
                 />
@@ -246,9 +252,9 @@ export function TcoScalingChart({
                   x={PLOT_LEFT - 8}
                   y={y + 4}
                   textAnchor="end"
-                  fill="#94a3b8"
+                  fill="#574C43"
                   fontSize="11"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                 >
                   {formatCurrencyCompact(tick)}
                 </text>
@@ -265,17 +271,17 @@ export function TcoScalingChart({
                   y1={PLOT_TOP}
                   x2={x}
                   y2={PLOT_BOTTOM}
-                  stroke="#1f2937"
-                  strokeOpacity={0.65}
+                  stroke="#DDD0BC"
+                  strokeOpacity={0.85}
                   strokeWidth={1}
                 />
                 <text
                   x={x}
                   y={PLOT_BOTTOM + 18}
                   textAnchor="middle"
-                  fill="#94a3b8"
+                  fill="#574C43"
                   fontSize="11"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                 >
                   {`${point.teams}T`}
                 </text>
@@ -287,15 +293,15 @@ export function TcoScalingChart({
             x={PLOT_LEFT + PLOT_WIDTH / 2}
             y={VIEWBOX_HEIGHT - 6}
             textAnchor="middle"
-            fill="#64748b"
+            fill="#574C43"
             fontSize="10"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
+            fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
           >
             Target Team Count (N)
           </text>
 
           {savingsZonePoints ? (
-            <polygon points={savingsZonePoints} fill="#10b981" fillOpacity={0.12} />
+            <polygon points={savingsZonePoints} fill="#C56A3C" fillOpacity={0.18} />
           ) : null}
 
           {breakEvenX !== null && breakEvenPoint ? (
@@ -305,17 +311,17 @@ export function TcoScalingChart({
                 y1={PLOT_TOP}
                 x2={breakEvenX}
                 y2={PLOT_BOTTOM}
-                stroke="#38bdf8"
+                stroke="#A65329"
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
               />
               <text
                 x={clamp(breakEvenX + 6, PLOT_LEFT + 4, PLOT_RIGHT - 4)}
                 y={PLOT_TOP + 12}
-                fill="#38bdf8"
+                fill="#A65329"
                 fontSize="10.5"
                 fontWeight="700"
-                fontFamily="ui-sans-serif, system-ui, sans-serif"
+                fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
               >
                 {`Break-even T${breakEvenPoint.teams}: +${formatCurrencyCompact(breakEvenPoint.netSavings)} (${breakEvenPoint.savingsPct.toFixed(1)}%)`}
               </text>
@@ -325,8 +331,8 @@ export function TcoScalingChart({
           {bespokePolyline ? (
             <polyline
               fill="none"
-              stroke="#ef4444"
-              strokeWidth={usesSharedSkillFoundation ? 2 : 3}
+              stroke="#8E2A1E"
+              strokeWidth={usesSharedSkillFoundation ? 2 : 2.5}
               strokeDasharray={usesSharedSkillFoundation ? '5 4' : undefined}
               points={bespokePolyline}
             />
@@ -335,8 +341,8 @@ export function TcoScalingChart({
           {sharedPolyline ? (
             <polyline
               fill="none"
-              stroke="#10b981"
-              strokeWidth={usesSharedSkillFoundation ? 3 : 2}
+              stroke="#A65329"
+              strokeWidth={2}
               points={sharedPolyline}
             />
           ) : null}
@@ -347,10 +353,10 @@ export function TcoScalingChart({
             const yShared = yForCost(point.sharedFoundationYear1Tco);
             return (
               <g key={`pts-${point.teams}`}>
-                <circle cx={x} cy={yBespoke} r={3.5} fill="#ef4444">
+                <circle cx={x} cy={yBespoke} r={3.5} fill="#8E2A1E">
                   <title>{`Team ${point.teams} Bespoke: ${formatCurrencyCompact(point.bespokeYear1Tco)}`}</title>
                 </circle>
-                <circle cx={x} cy={yShared} r={3.5} fill="#10b981">
+                <circle cx={x} cy={yShared} r={3.5} fill="#A65329">
                   <title>{`Team ${point.teams} Shared Foundation: ${formatCurrencyCompact(point.sharedFoundationYear1Tco)}`}</title>
                 </circle>
               </g>
@@ -366,10 +372,10 @@ export function TcoScalingChart({
                 PLOT_BOTTOM - 8,
               )}
               textAnchor="end"
-              fill="#10b981"
+              fill="#245233"
               fontSize="10.5"
               fontWeight="700"
-              fontFamily="ui-sans-serif, system-ui, sans-serif"
+              fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
             >
               {`T${lastPoint.teams}: ${lastPoint.savingsPct.toFixed(1)}% saved`}
             </text>
@@ -381,8 +387,8 @@ export function TcoScalingChart({
               y1={PLOT_TOP + 18}
               x2={activeMarkerX}
               y2={PLOT_BOTTOM}
-              stroke="#f8fafc"
-              strokeOpacity={0.35}
+              stroke="#574C43"
+              strokeOpacity={0.45}
               strokeWidth={1}
               strokeDasharray="2 3"
             />
@@ -391,25 +397,25 @@ export function TcoScalingChart({
               cy={activeMarkerY}
               r={7.5}
               fill="none"
-              stroke="#38bdf8"
+              stroke="#A65329"
               strokeWidth={2}
             />
             <circle
               cx={activeMarkerX}
               cy={activeMarkerY}
               r={4.2}
-              fill={usesSharedSkillFoundation ? '#10b981' : '#ef4444'}
-              stroke="#0b0f17"
-              strokeWidth={1.2}
+              fill={usesSharedSkillFoundation ? '#C56A3C' : '#8E2A1E'}
+              stroke="#FAF5EC"
+              strokeWidth={1.5}
             />
             <text
               x={activeMarkerX}
               y={clamp(activeMarkerY - 12, PLOT_TOP + 24, PLOT_BOTTOM - 12)}
               textAnchor={activeAnchor}
-              fill="#f8fafc"
+              fill="#1F1915"
               fontSize="10.5"
               fontWeight="700"
-              fontFamily="ui-sans-serif, system-ui, sans-serif"
+              fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
             >
               {safeTeamCount > maxTeams
                 ? `Active N=${safeTeamCount} (>10T)`
@@ -419,19 +425,19 @@ export function TcoScalingChart({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-kortex-fail" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-status-blocked-ink" aria-hidden="true" />
             <span>Bespoke Per-Team ($88k/team)</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-kortex-pass" aria-hidden="true" />
+            <span className="h-2.5 w-2.5 rounded-full bg-terracotta-hover" aria-hidden="true" />
             <span>Shared Foundation ($86k + $7k/team)</span>
           </span>
         </div>
         {safeTeamCount > maxTeams ? (
-          <span className="text-slate-400 tabular-nums">
+          <span className="text-ink-muted tabular-nums">
             Marker clamped at Team {maxTeams} curve ceiling (active target: {safeTeamCount}{' '}
             teams)
           </span>

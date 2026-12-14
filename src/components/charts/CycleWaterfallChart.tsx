@@ -3,6 +3,7 @@ import type { ReadinessReport, StateQueueMetrics } from '../../types/readiness.t
 
 interface CycleWaterfallChartProps {
   report: ReadinessReport;
+  embedded?: boolean;
 }
 
 interface StageSpec {
@@ -12,10 +13,10 @@ interface StageSpec {
 }
 
 const STAGES: readonly StageSpec[] = [
-  { key: 'prepHours', label: 'Prep', color: '#38bdf8' },
-  { key: 'batchWaitHours', label: 'Batch Lag', color: '#f59e0b' },
-  { key: 'queueWaitHours', label: 'Queue Wait', color: '#a78bfa' },
-  { key: 'effectiveReviewHours', label: 'Verification', color: '#10b981' },
+  { key: 'prepHours', label: 'Prep', color: '#C56A3C' },
+  { key: 'batchWaitHours', label: 'Batch Lag', color: '#D97706' },
+  { key: 'queueWaitHours', label: 'Queue Wait', color: '#6E5A4F' },
+  { key: 'effectiveReviewHours', label: 'Verification', color: '#245233' },
 ];
 
 const STATE_DISPLAY: Record<StateQueueMetrics['label'], string> = {
@@ -78,7 +79,10 @@ function formatUtilization(rho: number): string {
  * Responsive SVG stacked horizontal waterfall comparing Baseline, AI-Naive, and AI-Bridged
  * cycle stages with strict NaN/Infinity coordinate clamping for unstable queues.
  */
-export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
+export function CycleWaterfallChart({
+  report,
+  embedded = false,
+}: CycleWaterfallChartProps) {
   const hatchPatternId = useId();
   const states: readonly StateQueueMetrics[] = [
     report.baseline,
@@ -110,23 +114,27 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
   const tickValues = [0, 0.25, 0.5, 0.75, 1].map((fraction) => axisCeiling * fraction);
   const unstableStates = states.filter((state) => state.isUnstable);
 
+  const containerClass = embedded
+    ? 'min-w-0 space-y-3'
+    : 'min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-3';
+
   return (
     <section
       aria-label="Cycle Time Waterfall Chart"
       data-testid="cycle-waterfall-chart"
-      className="min-w-0 rounded-xl border border-kortex-border bg-kortex-surface p-4 sm:p-5 space-y-3"
+      className={containerClass}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-white">
+          <h2 className="font-serif text-base text-ink">
             Cycle Time Waterfall Breakdown
           </h2>
-          <p className="text-xs text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             Prep, Batch Lag, Queue Wait, and Verification across workflow states.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-ink-muted shrink-0">
           {STAGES.map((stage) => (
             <span key={stage.key} className="inline-flex items-center gap-1.5">
               <span
@@ -140,7 +148,7 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
         </div>
       </div>
 
-      <div className="w-full overflow-hidden rounded-lg border border-kortex-border bg-kortex-bg/60 p-2">
+      <div className="w-full overflow-hidden rounded-lg border border-border bg-canvas/60 p-2">
         <svg
           viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           className="w-full h-auto block"
@@ -155,8 +163,8 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <rect width="8" height="8" fill="#7f1d1d" fillOpacity="0.45" />
-              <line x1="0" y1="0" x2="0" y2="8" stroke="#ef4444" strokeWidth="2.5" />
+              <rect width="8" height="8" fill="#F6E0DC" fillOpacity="0.95" />
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#A65329" strokeWidth="2" />
             </pattern>
           </defs>
 
@@ -175,7 +183,7 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                   y1={14}
                   x2={x}
                   y2={224}
-                  stroke="#1f2937"
+                  stroke="#DDD0BC"
                   strokeWidth={1}
                   strokeDasharray={index === 0 ? undefined : '3 3'}
                 />
@@ -183,9 +191,9 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                   x={x}
                   y={242}
                   textAnchor={anchor}
-                  fill="#94a3b8"
+                  fill="#574C43"
                   fontSize="11"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                 >
                   {formatHoursTick(tick)}
                 </text>
@@ -238,10 +246,10 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                 <text
                   x={PLOT_LEFT}
                   y={labelY}
-                  fill="#f8fafc"
+                  fill="#1F1915"
                   fontSize="12"
                   fontWeight="600"
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontFamily="var(--font-sans), ui-sans-serif, system-ui, sans-serif"
                 >
                   {STATE_DISPLAY[state.label]}
                 </text>
@@ -250,10 +258,10 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                   x={PLOT_RIGHT}
                   y={labelY}
                   textAnchor="end"
-                  fill={state.isUnstable ? '#fca5a5' : '#cbd5e1'}
+                  fill={state.isUnstable ? '#8E2A1E' : '#574C43'}
                   fontSize="11"
-                  fontWeight={state.isUnstable ? '600' : '500'}
-                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                  fontWeight={state.isUnstable ? '700' : '500'}
+                  fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                 >
                   {rightLabel}
                 </text>
@@ -264,9 +272,9 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                   width={PLOT_WIDTH}
                   height={BAR_HEIGHT}
                   rx={4}
-                  fill="#0b0f17"
-                  stroke={state.isUnstable ? '#7f1d1d' : '#1f2937'}
-                  strokeWidth={1}
+                  fill="#FAF5EC"
+                  stroke={state.isUnstable ? '#A65329' : '#DDD0BC'}
+                  strokeWidth={state.isUnstable ? 1.5 : 1}
                 />
 
                 {finiteSegments.map((segment) =>
@@ -292,8 +300,8 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                       width={overflowWidth}
                       height={BAR_HEIGHT}
                       fill={`url(#${hatchPatternId})`}
-                      stroke="#ef4444"
-                      strokeWidth={1.25}
+                      stroke="#A65329"
+                      strokeWidth={2}
                     >
                       <title>{`${STATE_DISPLAY[state.label]} Queue Wait: UNBOUNDED (ρ ≥ 1.0)`}</title>
                     </rect>
@@ -302,10 +310,10 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
                         x={clamp(overflowX + overflowWidth / 2, PLOT_LEFT, PLOT_RIGHT)}
                         y={barY + 15}
                         textAnchor="middle"
-                        fill="#fecaca"
+                        fill="#8E2A1E"
                         fontSize="10"
                         fontWeight="700"
-                        fontFamily="ui-sans-serif, system-ui, sans-serif"
+                        fontFamily="var(--font-mono), ui-monospace, SFMono-Regular, monospace"
                       >
                         ∞ CLAMPED
                       </text>
@@ -326,15 +334,15 @@ export function CycleWaterfallChart({ report }: CycleWaterfallChartProps) {
           {unstableStates.map((state) => (
             <div
               key={state.label}
-              className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-kortex-fail/40 bg-kortex-fail/10 px-2.5 py-1.5 text-[11px]"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-status-blocked-ink/30 bg-status-blocked-bg px-2.5 py-1.5 text-[11px]"
             >
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-ink">
                 {STATE_DISPLAY[state.label]}:
               </span>
-              <span className="rounded bg-kortex-fail/20 px-1.5 py-0.5 font-bold text-kortex-fail">
+              <span className="rounded bg-surface px-1.5 py-0.5 font-mono font-bold text-status-blocked-ink">
                 UNBOUNDED QUEUE (ρ ≥ 1.0)
               </span>
-              <span className="font-medium text-red-200 tabular-nums">
+              <span className="font-mono font-medium text-status-blocked-ink tabular-nums">
                 +{toFiniteNonNegative(state.weeklyBacklogDelta).toFixed(1)} items/wk backlog
               </span>
             </div>

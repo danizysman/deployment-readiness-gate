@@ -21,15 +21,6 @@
   --font-serif: "DM Serif Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-
-  /* Legacy component tokens retained until Slices 2-3 migrate remaining panels */
-  --color-kortex-bg: #0b0f17;
-  --color-kortex-surface: #111827;
-  --color-kortex-border: #1f2937;
-  --color-kortex-accent: #38bdf8;
-  --color-kortex-pass: #10b981;
-  --color-kortex-warn: #f59e0b;
-  --color-kortex-fail: #ef4444;
 }
 
 @layer base {
