@@ -63,6 +63,15 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
     expect(within(header).queryByTestId('ai-bridged-cycle-time')).not.toBeInTheDocument();
     expect(within(header).queryByTestId('drawer-toggle-btn')).not.toBeInTheDocument();
 
+    // 1b. Top-level Deployment Gap intro above WizardStepper, with zero em dashes
+    const intro = screen.getByTestId('deployment-gap-intro');
+    expect(intro).toHaveTextContent('PRE-BUILD PRODUCTION DIAGNOSTIC');
+    expect(intro).toHaveTextContent('Why AI Prototypes Stall in Production');
+    expect(intro).toHaveTextContent(
+      /Most AI workflows look effortless in a controlled demo, then stall when real weekly volume/i,
+    );
+    expect(intro.textContent).not.toContain('—');
+
     // 2. Stepper shows 5 steps, Step 1 active, Steps 2-5 disabled until reached
     const stepper = screen.getByTestId('wizard-stepper');
     expect(within(stepper).getByTestId('wizard-step-1')).toHaveAttribute('aria-current', 'step');
@@ -86,18 +95,48 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
       const card = screen.getByTestId(`scenario-card-${preset.id}`);
       expect(card).toHaveTextContent(preset.name);
       expect(card).toHaveTextContent(preset.story);
+      expect(card).not.toHaveTextContent('Configure Workload');
     }
     expect(screen.getByTestId('scenario-card-resume-trap')).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    expect(screen.getByTestId('scenario-selected-badge-resume-trap')).toHaveTextContent('SELECTED');
+    expect(screen.getByTestId('scenario-card-status-resume-trap')).toHaveTextContent('Selected');
+    expect(screen.getByTestId('scenario-card-status-semi-manual')).toHaveTextContent(
+      'Click to select',
+    );
+
+    const continueBtn = screen.getByTestId('continue-to-workload-btn');
+    expect(continueBtn).toHaveTextContent('Continue to Workload');
+    expect(continueBtn).toHaveClass('min-h-11', 'bg-terracotta', 'text-surface');
+
+    // Clicking another card updates SELECTED state in place without leaving Step 1
+    fireEvent.click(screen.getByTestId('scenario-card-lending-memo'));
+    expect(screen.getByTestId('wizard-step-1')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('wizard-step-2')).toBeDisabled();
+    expect(screen.getByTestId('scenario-card-lending-memo')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('scenario-selected-badge-lending-memo')).toHaveTextContent(
+      'SELECTED',
+    );
+    expect(screen.queryByTestId('scenario-selected-badge-resume-trap')).not.toBeInTheDocument();
+    expect(screen.getByTestId('scenario-card-status-lending-memo')).toHaveTextContent('Selected');
+    expect(screen.getByTestId('scenario-card-status-resume-trap')).toHaveTextContent(
+      'Click to select',
     );
   });
 
   it('walks through Steps 1->2->3->4->5 cleanly, supports backward navigation, and enforces zero em dashes', () => {
     render(<App />);
 
-    // Step 1 -> click semi-manual card -> advances to Step 2
+    // Step 1 -> click semi-manual card updates selection in place -> Continue to Workload advances to Step 2
     fireEvent.click(screen.getByTestId('scenario-card-semi-manual'));
+    expect(screen.getByTestId('wizard-step-1')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('scenario-selected-badge-semi-manual')).toHaveTextContent('SELECTED');
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     expect(screen.getByTestId('wizard-step-2')).toHaveAttribute('aria-current', 'step');
     const step2 = screen.getByTestId('step-workload');
     expect(screen.getByTestId('chaperone-step-2').textContent).not.toContain('—');
@@ -190,6 +229,7 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
   it('opens AssumptionsModal from Step 2 and Step 4 with Escape and backdrop dismissal, housing provenance, batch, Triad, G1/G3/G6, and physics', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('scenario-card-lending-memo'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
 
     // Open AssumptionsModal in Step 2
     fireEvent.click(screen.getByTestId('open-assumptions-modal-btn'));
@@ -246,6 +286,7 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
   it('opens ProofChartModal in Step 3 with auto-matched chart, tab switching, and Escape/backdrop dismissal', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('scenario-card-resume-trap'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
 
     fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
@@ -344,6 +385,7 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
 
     // Walk to Step 2 and verify modal + SVG responsiveness at 375px
     fireEvent.click(screen.getByTestId('scenario-card-resume-trap'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     fireEvent.click(screen.getByTestId('open-assumptions-modal-btn'));
     const modal = screen.getByTestId('assumptions-modal');
     expect(modal).toHaveClass('max-h-[90vh]');
@@ -358,6 +400,7 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
   it('buffers numeric inputs cleanly without committing 0 on empty string', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('scenario-card-lending-memo'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
 
     const reviewerInput = screen.getByLabelText('Reviewer Count (c) value');
     fireEvent.change(reviewerInput, { target: { value: '' } });

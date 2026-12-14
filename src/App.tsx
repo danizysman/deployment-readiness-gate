@@ -114,8 +114,6 @@ export function App() {
     setInput(clonePresetInput(presetId));
     setPreviousInputSnapshot(null);
     setResetEpoch((epoch) => epoch + 1);
-    setActiveStep(2);
-    setMaxVisitedStep(2);
   }
 
   function handleStartOver() {
@@ -169,6 +167,25 @@ export function App() {
       <VerdictHeader input={input} onStartOver={handleStartOver} />
 
       <main className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-7 space-y-5">
+        <section
+          aria-label="The Deployment Gap"
+          data-testid="deployment-gap-intro"
+          className="space-y-2 pb-1"
+        >
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-terracotta">
+            PRE-BUILD PRODUCTION DIAGNOSTIC
+          </p>
+          <h1 className="font-serif text-2xl sm:text-4xl leading-tight text-ink">
+            Why AI Prototypes Stall in Production
+          </h1>
+          <p className="text-sm sm:text-base text-ink-muted max-w-[65ch] leading-relaxed">
+            Most AI workflows look effortless in a controlled demo, then stall when real weekly
+            volume, human verification queues, error costs, and compliance gates collide. This
+            diagnostic stress-tests your operational math before you commit engineering months,
+            showing where queues saturate first and which lever actually fixes the bottleneck.
+          </p>
+        </section>
+
         <WizardStepper
           activeStep={activeStep}
           maxVisitedStep={maxVisitedStep}
@@ -179,6 +196,7 @@ export function App() {
           <StepChooseScenario
             activePresetId={input.presetId}
             onSelectScenario={handleSelectScenario}
+            onNextStep={() => navigateToStep(2)}
           />
         ) : null}
 

@@ -277,8 +277,9 @@ describe('SVG Visualization Components', () => {
   it('wires all three charts live inside App via ProofChartModal and AssumptionsModal across tab switches, preset switches, and slider edits', () => {
     render(<App />);
 
-    // Step 1 -> select lending-memo (READY) -> advances to Step 2 -> Step 3 Diagnosis
+    // Step 1 -> select lending-memo (READY) -> Continue to Workload -> Step 3 Diagnosis
     fireEvent.click(screen.getByTestId('scenario-card-lending-memo'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
     fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
 
@@ -292,10 +293,11 @@ describe('SVG Visualization Components', () => {
     expect(screen.queryByTestId('cycle-waterfall-chart')).not.toBeInTheDocument();
     assertFiniteSvgGeometry(screen.getByTestId('triad-matrix-card'));
 
-    // Navigate back to Step 1 -> switch to resume-trap (G2 bottleneck) -> Step 3 -> ProofChartModal
+    // Navigate back to Step 1 -> switch to resume-trap (G2 bottleneck) -> Step 2 -> Step 3 -> ProofChartModal
     fireEvent.click(screen.getByTestId('proof-chart-modal-close-btn'));
     fireEvent.click(screen.getByTestId('wizard-step-1'));
     fireEvent.click(screen.getByTestId('scenario-card-resume-trap'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
     fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
 
@@ -333,6 +335,7 @@ describe('SVG Visualization Components', () => {
     fireEvent.click(screen.getByTestId('proof-chart-modal-close-btn'));
     fireEvent.click(screen.getByTestId('wizard-step-1'));
     fireEvent.click(screen.getByTestId('scenario-card-semi-manual'));
+    fireEvent.click(screen.getByTestId('continue-to-workload-btn'));
     fireEvent.click(screen.getByTestId('run-diagnosis-btn'));
     fireEvent.click(screen.getByTestId('inspect-proof-chart-btn'));
     fireEvent.click(screen.getByTestId('chart-tab-tco'));
