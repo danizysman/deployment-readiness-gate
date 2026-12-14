@@ -100,7 +100,9 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-kortex-bg text-slate-100 overflow-x-hidden">
+    <div className="min-h-screen bg-canvas text-ink overflow-x-hidden">
+      <VerdictHeader input={input} report={report} />
+
       <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
         <PresetBar
           activePresetId={input.presetId}
@@ -109,8 +111,6 @@ export function App() {
           onTitleChange={(title) => handleUpdateInput({ title })}
           onResetPreset={handleResetPreset}
         />
-
-        <VerdictHeader report={report} />
 
         <ExportToolbar input={input} report={report} />
 

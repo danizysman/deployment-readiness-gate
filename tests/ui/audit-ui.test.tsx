@@ -11,23 +11,22 @@ describe('Deployment Readiness Gate Audit UI', () => {
   it('renders the default lending-memo preset with unstable Baseline/AI-Naive and stabilized AI-Bridged', () => {
     render(<App />);
 
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
-    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates Passed');
-    expect(screen.queryByTestId('first-failed-gate-callout')).not.toBeInTheDocument();
+    const header = screen.getByTestId('verdict-header');
+    expect(header).toHaveClass('sticky', 'top-0', 'h-14');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
+    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
+    expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('4.1h');
 
-    const baselineCard = screen.getByTestId('queue-summary-BASELINE');
-    expect(baselineCard).toHaveTextContent('UNBOUNDED (ρ ≥ 1.0)');
-    expect(baselineCard).toHaveTextContent('+4.4 items/wk backlog');
+    const baselineRow = screen.getByTestId('waterfall-row-BASELINE');
+    expect(baselineRow).toHaveTextContent('UNBOUNDED (+4.4/wk)');
 
-    const naiveCard = screen.getByTestId('queue-summary-AI_NAIVE');
-    expect(naiveCard).toHaveTextContent('UNBOUNDED (ρ ≥ 1.0)');
+    const naiveRow = screen.getByTestId('waterfall-row-AI_NAIVE');
+    expect(naiveRow).toHaveTextContent('UNBOUNDED');
 
-    const bridgedCard = screen.getByTestId('queue-summary-AI_BRIDGED');
-    expect(bridgedCard).toHaveTextContent('0.688');
-    expect(bridgedCard).toHaveTextContent('4.1h');
-    expect(bridgedCard).not.toHaveTextContent('UNBOUNDED');
+    const bridgedRow = screen.getByTestId('waterfall-row-AI_BRIDGED');
+    expect(bridgedRow).toHaveTextContent('ρ=0.69');
+    expect(bridgedRow).toHaveTextContent('4.1h');
+    expect(bridgedRow).not.toHaveTextContent('UNBOUNDED');
   });
 
   it('switches cleanly across all 4 calibrated presets and resets modified state', () => {
@@ -41,28 +40,29 @@ describe('Deployment Readiness Gate Audit UI', () => {
     // Switch to semi-manual
     fireEvent.click(screen.getByRole('button', { name: /Semiconductor Reference Manual/i }));
     expect(titleInput).toHaveValue('Semiconductor 1,000-Page Reference Manual');
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CONDITIONAL_PILOT');
-    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('5 / 6 Gates Passed');
-    expect(screen.getByTestId('queue-summary-BASELINE')).toHaveTextContent('85.2h');
-    expect(screen.getByTestId('queue-summary-AI_BRIDGED')).toHaveTextContent('1.9h');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('AT RISK');
+    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('5 / 6 Gates');
+    expect(screen.getByTestId('waterfall-row-BASELINE')).toHaveTextContent('85.2h');
+    expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('1.9h');
 
     // Switch to resume-trap
     fireEvent.click(screen.getByRole('button', { name: /The Resume Screening Trap/i }));
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CAPITAL_HOLD');
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G2_WORKFLOW_DEPENDENCIES',
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
+    expect(
+      within(screen.getByTestId('gate-item-G2_WORKFLOW_DEPENDENCIES')).getByTestId(
+        'gate-status-G2_WORKFLOW_DEPENDENCIES',
+      ),
+    ).toHaveTextContent('DISQUALIFIED');
+    expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('∞');
+    expect(screen.getByTestId('waterfall-unstable-badges')).toHaveTextContent(
+      '+6.0 items/wk backlog',
     );
-    const resumeBridged = screen.getByTestId('queue-summary-AI_BRIDGED');
-    expect(resumeBridged).toHaveTextContent('UNBOUNDED (ρ ≥ 1.0)');
-    expect(resumeBridged).toHaveTextContent('+6.0 items/wk backlog');
 
     // Switch to compliance-triage
     fireEvent.click(screen.getByRole('button', { name: /Compliance & Billing Anomaly Triage/i }));
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
-    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates Passed');
-    expect(screen.getByTestId('queue-summary-AI_BRIDGED')).toHaveTextContent('0.3h');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
+    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
+    expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('0.3h');
   });
 
   it('updates gate disqualifiers live when toggling Gate 1, Gate 3, and Gate 6 controls', () => {
@@ -72,22 +72,17 @@ describe('Deployment Readiness Gate Audit UI', () => {
     const ownerToggle = screen.getByLabelText(/Named Executive Owner/i);
     fireEvent.click(ownerToggle);
 
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CAPITAL_HOLD');
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G1_TARGET_OUTCOME',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
     expect(screen.getByTestId('gate-status-G1_TARGET_OUTCOME')).toHaveTextContent(
       'DISQUALIFIED',
     );
 
     // Re-enable owner, then toggle vanity metric
     fireEvent.click(ownerToggle);
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
     const enterpriseKpiToggle = screen.getByLabelText(/Metric Is Enterprise KPI/i);
     fireEvent.click(enterpriseKpiToggle);
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CAPITAL_HOLD');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
     fireEvent.click(enterpriseKpiToggle);
 
     // Expand Gate 3 and toggle audit trail + shadow AI controls
@@ -101,15 +96,12 @@ describe('Deployment Readiness Gate Audit UI', () => {
     expect(screen.getByTestId('gate-status-G3_DATA_GOVERNANCE')).toHaveTextContent(
       'DISQUALIFIED',
     );
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G3_DATA_GOVERNANCE',
-    );
 
     fireEvent.click(auditToggle);
     const shadowToggle = screen.getByLabelText(/Shadow-AI Controls/i);
     fireEvent.click(shadowToggle);
     expect(screen.getByTestId('gate-status-G3_DATA_GOVERNANCE')).toHaveTextContent('WARN');
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CONDITIONAL_PILOT');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('AT RISK');
     fireEvent.click(shadowToggle);
 
     // Expand Gate 6 and push Pilot Horizon past 12 weeks
@@ -123,16 +115,11 @@ describe('Deployment Readiness Gate Audit UI', () => {
     expect(screen.getByTestId('gate-status-G6_INVESTMENT_EXIT')).toHaveTextContent(
       'DISQUALIFIED',
     );
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G6_INVESTMENT_EXIT',
-    );
 
     // Reset preset restores clean 6 / 6 pass
     fireEvent.click(screen.getByRole('button', { name: /Reset Preset/i }));
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
-    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates Passed');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
+    expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
   });
 
   it('triggers unstable queue rendering and asymmetric FP disqualifier via sensitivity controls', () => {
@@ -142,30 +129,28 @@ describe('Deployment Readiness Gate Audit UI', () => {
     const arrivalInput = screen.getByLabelText('Arrival Rate (λ, items/wk) value');
     fireEvent.change(arrivalInput, { target: { value: '70' } });
 
-    const bridgedCard = screen.getByTestId('queue-summary-AI_BRIDGED');
-    expect(bridgedCard).toHaveTextContent('UNBOUNDED (ρ ≥ 1.0)');
-    expect(bridgedCard).toHaveTextContent('items/wk backlog');
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CAPITAL_HOLD');
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G2_WORKFLOW_DEPENDENCIES',
+    expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('∞');
+    const unstableBadges = screen.getByTestId('waterfall-unstable-badges');
+    expect(unstableBadges).toHaveTextContent('UNBOUNDED QUEUE (ρ ≥ 1.0)');
+    expect(unstableBadges).toHaveTextContent('items/wk backlog');
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
+    expect(screen.getByTestId('gate-status-G2_WORKFLOW_DEPENDENCIES')).toHaveTextContent(
+      'DISQUALIFIED',
     );
 
     // Switch to compliance-triage and exceed break-even FP rate ceiling (0.48%)
     fireEvent.click(screen.getByRole('button', { name: /Compliance & Billing Anomaly Triage/i }));
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent(
-      'APPROVED_FOR_CAPITAL',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('READY');
 
     const fpInput = screen.getByLabelText('Observed False-Positive Rate (p_FP) value');
     fireEvent.change(fpInput, { target: { value: '1.2' } });
 
-    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('CAPITAL_HOLD');
-    expect(screen.getByTestId('first-failed-gate-callout')).toHaveTextContent(
-      'G4_VALUE_CAPTURE',
-    );
-    expect(within(screen.getByTestId('gate-item-G4_VALUE_CAPTURE')).getByTestId('gate-status-G4_VALUE_CAPTURE')).toHaveTextContent(
-      'DISQUALIFIED',
-    );
+    expect(screen.getByTestId('overall-verdict-badge')).toHaveTextContent('BLOCKED');
+    expect(
+      within(screen.getByTestId('gate-item-G4_VALUE_CAPTURE')).getByTestId(
+        'gate-status-G4_VALUE_CAPTURE',
+      ),
+    ).toHaveTextContent('DISQUALIFIED');
   });
 
   it('updates Triad structural trap diagnosis and toggles empirical benchmark tooltips', () => {

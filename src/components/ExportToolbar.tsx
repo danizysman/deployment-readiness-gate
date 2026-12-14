@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GateStatus, ReadinessReport, WorkflowInput } from '../types/readiness.ts';
+import { copyToClipboard } from '../utils/clipboard.ts';
 import {
   generateExecutiveBriefMarkdown,
   groupFlaggedGatesByKortexStage,
@@ -28,36 +29,6 @@ const STATUS_BADGE_CLASS: Record<GateStatus, string> = {
   WARN: 'border-kortex-warn/40 bg-kortex-warn/15 text-kortex-warn',
   DISQUALIFIED: 'border-kortex-fail/40 bg-kortex-fail/15 text-kortex-fail',
 };
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback to execCommand below when Clipboard API is unavailable or denied.
-    }
-  }
-
-  if (typeof document !== 'undefined') {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      return document.execCommand('copy');
-    } catch {
-      return false;
-    } finally {
-      document.body.removeChild(textarea);
-    }
-  }
-
-  return false;
-}
 
 function handlePrint() {
   if (typeof window !== 'undefined' && typeof window.print === 'function') {
