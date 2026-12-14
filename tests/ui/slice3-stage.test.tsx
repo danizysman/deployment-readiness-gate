@@ -159,9 +159,19 @@ describe('Slice 3 + Act 2: Exception-First Gate Strip, Tabbed Chart Stage & Diag
     const tcoTab = screen.getByTestId('chart-tab-tco');
     const triadTab = screen.getByTestId('chart-tab-triad');
 
-    // 1. Default: Cycle Waterfall active
-    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
+    // 1. Default on READY lending-memo: Triad Matrix auto-selected
+    expect(triadTab).toHaveAttribute('aria-selected', 'true');
+    expect(waterfallTab).toHaveAttribute('aria-selected', 'false');
     expect(tcoTab).toHaveAttribute('aria-selected', 'false');
+    const triadPolygon = screen.getByTestId('triad-score-polygon');
+    expect(triadPolygon).toHaveAttribute('fill', '#C56A3C');
+    expect(triadPolygon).toHaveAttribute('fill-opacity', '0.18');
+    expect(triadPolygon).toHaveAttribute('stroke', '#A65329');
+    expect(triadPolygon).toHaveAttribute('stroke-width', '2');
+
+    // 2. Switch to Cycle Waterfall
+    fireEvent.click(waterfallTab);
+    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
     expect(triadTab).toHaveAttribute('aria-selected', 'false');
     const waterfallSvg = screen
       .getByTestId('cycle-waterfall-chart')
@@ -170,7 +180,7 @@ describe('Slice 3 + Act 2: Exception-First Gate Strip, Tabbed Chart Stage & Diag
     expect(waterfallSvg?.innerHTML).toContain('#DDD0BC');
     expect(waterfallSvg?.innerHTML).toContain('#574C43');
 
-    // 2. Switch to TCO Scaling
+    // 3. Switch to TCO Scaling
     fireEvent.click(tcoTab);
     expect(waterfallTab).toHaveAttribute('aria-selected', 'false');
     expect(tcoTab).toHaveAttribute('aria-selected', 'true');
@@ -184,16 +194,12 @@ describe('Slice 3 + Act 2: Exception-First Gate Strip, Tabbed Chart Stage & Diag
     expect(tcoSvg?.innerHTML).toContain('#C56A3C');
     expect(tcoSvg?.innerHTML).toContain('#A65329');
 
-    // 3. Switch to Triad Matrix
+    // 4. Switch back to Triad Matrix
     fireEvent.click(triadTab);
     expect(tcoTab).toHaveAttribute('aria-selected', 'false');
     expect(triadTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByTestId('tco-scaling-chart')).not.toBeInTheDocument();
-    const triadPolygon = screen.getByTestId('triad-score-polygon');
-    expect(triadPolygon).toHaveAttribute('fill', '#C56A3C');
-    expect(triadPolygon).toHaveAttribute('fill-opacity', '0.18');
-    expect(triadPolygon).toHaveAttribute('stroke', '#A65329');
-    expect(triadPolygon).toHaveAttribute('stroke-width', '2');
+    expect(screen.getByTestId('triad-score-polygon')).toBeInTheDocument();
   });
 
   it('renders a dynamic 1-line plain-English diagnostic takeaway naming healthy headroom or #1 bottleneck vs threshold', () => {

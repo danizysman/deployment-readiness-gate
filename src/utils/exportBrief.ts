@@ -12,6 +12,7 @@ import type {
   StateQueueMetrics,
   WorkflowInput,
 } from '../types/readiness.ts';
+import { buildRemediationPlan } from './remediationPlan.ts';
 import {
   sanitizeMarkdownText,
   sanitizeWorkflowStringsForMarkdown,
@@ -252,6 +253,36 @@ export function generateExecutiveBriefMarkdown(
       }
       lines.push('');
     }
+  }
+
+  const remediationPlan = buildRemediationPlan(
+    { ...input, ...safe },
+    report,
+  );
+
+  lines.push('## Recommended Remediation Plan', remediationPlan.headline, '');
+
+  if (remediationPlan.kind === 'remediation') {
+    for (const step of remediationPlan.steps) {
+      lines.push(
+        `${step.rank}. **[${step.severity}] ${step.gateId} — ${step.title}**`,
+        `   - *Recommended Change:* ${step.leverChange}`,
+        `   - *Action:* ${step.action}`,
+        `   - *Expected Impact:* ${step.expectedImpact}`,
+      );
+    }
+    lines.push(
+      '',
+      `- **Projected Outcome After Applying Plan:** \`${remediationPlan.projectedVerdict}\` (${remediationPlan.projectedPassedGateCount} / 6 gates)`,
+      '',
+    );
+  } else {
+    for (const item of remediationPlan.checklist) {
+      lines.push(
+        `- **${item.label} (${item.metric}):** ${item.statusNote}`,
+      );
+    }
+    lines.push('');
   }
 
   lines.push(

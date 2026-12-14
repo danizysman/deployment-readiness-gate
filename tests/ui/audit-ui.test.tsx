@@ -21,6 +21,10 @@ describe('Deployment Readiness Gate Audit UI', () => {
     expect(screen.getByTestId('passed-gate-counter')).toHaveTextContent('6 / 6 Gates');
     expect(screen.getByTestId('ai-bridged-cycle-time')).toHaveTextContent('4.1h');
 
+    // READY auto-selects Triad Matrix; switch to Cycle Waterfall to inspect queue rows
+    expect(screen.getByTestId('chart-tab-triad')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('chart-tab-waterfall'));
+
     const baselineRow = screen.getByTestId('waterfall-row-BASELINE');
     expect(baselineRow).toHaveTextContent('UNBOUNDED (+4.4/wk)');
 

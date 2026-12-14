@@ -281,14 +281,16 @@ describe('SVG Visualization Components', () => {
     const tcoTab = screen.getByTestId('chart-tab-tco');
     const triadTab = screen.getByTestId('chart-tab-triad');
 
-    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('cycle-waterfall-chart')).toBeInTheDocument();
-    expect(screen.queryByTestId('tco-scaling-chart')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('triad-matrix-card')).not.toBeInTheDocument();
-    assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
+    // READY lending-memo auto-selects Triad Matrix initially
+    expect(triadTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('triad-matrix-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('cycle-waterfall-chart')).not.toBeInTheDocument();
+    assertFiniteSvgGeometry(screen.getByTestId('triad-matrix-card'));
 
+    // Switching to resume-trap (G2 bottleneck) auto-selects Cycle Waterfall
     const caseStudySelect = screen.getByTestId('case-study-select');
     fireEvent.change(caseStudySelect, { target: { value: 'resume-trap' } });
+    expect(waterfallTab).toHaveAttribute('aria-selected', 'true');
     assertFiniteSvgGeometry(screen.getByTestId('cycle-waterfall-chart'));
     expect(screen.getByTestId('waterfall-unstable-badges')).toHaveTextContent(
       'UNBOUNDED QUEUE (ρ ≥ 1.0)',
