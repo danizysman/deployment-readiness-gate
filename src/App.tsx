@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssumptionsModal } from './components/AssumptionsModal.tsx';
+import { KortexFooter } from './components/KortexFooter.tsx';
 import { ProofChartModal } from './components/ProofChartModal.tsx';
 import { StepChooseScenario } from './components/StepChooseScenario.tsx';
 import { StepDiagnosis } from './components/StepDiagnosis.tsx';
@@ -163,10 +164,10 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink overflow-x-hidden">
       <VerdictHeader input={input} onStartOver={handleStartOver} />
 
-      <main className="mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-7 space-y-5">
+      <main className="flex-1 w-full mx-auto max-w-5xl px-3 py-5 sm:px-6 sm:py-7 space-y-5">
         <section
           aria-label="The Deployment Gap"
           data-testid="deployment-gap-intro"
@@ -233,6 +234,8 @@ export function App() {
 
         {activeStep === 5 ? <StepExport input={input} report={report} /> : null}
       </main>
+
+      <KortexFooter />
 
       <AssumptionsModal
         isOpen={isAssumptionsOpen}

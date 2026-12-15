@@ -54,8 +54,12 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
     // 1. Minimal 56px header: brand + Start Over + Share Link only
     const header = screen.getByTestId('verdict-header');
     expect(header).toHaveClass('sticky', 'top-0', 'h-14');
-    expect(header.querySelector('img[src="/logo.svg"]')).toBeInTheDocument();
-    expect(header).toHaveTextContent('Kortex Intelligence');
+    const brandLink = within(header).getByRole('link', { name: 'Kortex Intelligence Home' });
+    expect(brandLink).toHaveAttribute('href', 'https://kortexintelligence.com');
+    const logoImg = brandLink.querySelector('img[src="/logo.svg"]');
+    expect(logoImg).toBeInTheDocument();
+    expect(logoImg).toHaveClass('h-8', 'w-8');
+    expect(brandLink).toHaveTextContent('Kortex Intelligence');
     expect(within(header).getByTestId('header-start-over-btn')).toHaveTextContent('Start Over');
     expect(within(header).getByTestId('header-share-link-btn')).toHaveTextContent('Share Link');
     expect(within(header).queryByTestId('overall-verdict-badge')).not.toBeInTheDocument();
@@ -407,5 +411,24 @@ describe('5-Step Guided Walkthrough with Chaperone Context & Focused Modals', ()
     expect(reviewerInput).toHaveValue(null);
     fireEvent.blur(reviewerInput);
     expect(reviewerInput).toHaveValue(5);
+  });
+
+  it('renders KortexFooter with no-print class and external contact links', () => {
+    render(<App />);
+
+    const footer = screen.getByTestId('kortex-footer');
+    expect(footer).toHaveClass('no-print', 'mt-12', 'border-t', 'border-border');
+    expect(footer).toHaveTextContent(
+      '© 2026 Kortex AI LLC | Wyoming, US | Operating from Argentina (UTC-3)',
+    );
+
+    const githubLink = within(footer).getByRole('link', { name: 'GitHub' });
+    expect(githubLink).toHaveAttribute('href', 'https://github.com/danizysman');
+
+    const linkedinLink = within(footer).getByRole('link', { name: 'LinkedIn' });
+    expect(linkedinLink).toHaveAttribute('href', 'https://www.linkedin.com/in/dzysman/');
+
+    const emailLink = within(footer).getByRole('link', { name: 'Email' });
+    expect(emailLink).toHaveAttribute('href', 'mailto:daniel@kortexintelligence.com');
   });
 });
