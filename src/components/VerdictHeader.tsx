@@ -53,19 +53,23 @@ export function VerdictHeader({ input, onStartOver }: VerdictHeaderProps) {
       className="sticky top-0 z-40 h-14 border-b border-border bg-surface/95 backdrop-blur"
     >
       <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2">
+        <a
+          href="https://kortexintelligence.com"
+          aria-label="Kortex Intelligence Home"
+          className="inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta hover:opacity-85 transition-opacity"
+        >
           <img
             src="/logo.svg"
             alt=""
-            width={28}
-            height={28}
+            width={32}
+            height={32}
             aria-hidden="true"
-            className="h-7 w-7 shrink-0"
+            className="h-8 w-8 shrink-0"
           />
-          <span className="font-serif text-sm sm:text-base tracking-tight text-ink truncate">
+          <span className="font-serif text-base sm:text-lg tracking-[-0.02em] text-ink truncate">
             Kortex Intelligence
           </span>
-        </div>
+        </a>
 
         <div className="no-print flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
